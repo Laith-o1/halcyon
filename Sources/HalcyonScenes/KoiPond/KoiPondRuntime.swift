@@ -44,6 +44,8 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
             SettingSpec(key: "ripple", label: "Ripple strength", kind: .slider, defaultValue: 1, min: 0, max: 2),
             SettingSpec(key: "pads", label: "Lily pads", kind: .slider, defaultValue: 4, min: 0, max: 8),
             SettingSpec(key: "pixel", label: "Pixel size", kind: .slider, defaultValue: 3, min: 1.5, max: 6),
+            SettingSpec(key: "petals", label: "Petals", kind: .slider, defaultValue: 8, min: 0, max: 24),
+            SettingSpec(key: "turtle", label: "Turtle", kind: .toggle, defaultValue: 1),
         ])
 
     /// Register with the engine. Call once at app launch.
@@ -63,6 +65,8 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
     /// Water is re-rendered at 15 Hz into this texture (every frame while a ripple animates);
     /// fish are drawn over it every frame. Roughly halves the scene's GPU cost.
     private var waterTexture: MTLTexture?
+    private var spriteBuffers: [MTLBuffer?] = [nil, nil, nil]
+    private var spriteRing = 0
     private var lastWaterTime: Float = -1
     static let waterInterval: Float = 1.0 / 15.0
     private var uniforms = PondUniforms()
@@ -144,6 +148,8 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         uniforms.waterSpeed = v("water")
         uniforms.rippleK = v("ripple")
         pixelPoints = v("pixel")
+        sim.setPetalCount(Int(v("petals").rounded()))
+        sim.setTurtle(v("turtle") >= 0.5)
     }
 
     public func renderStill(size: CGSize, time: Double, clicks extra: [(SIMD2<Float>, Double)]) throws -> CGImage {
@@ -267,7 +273,18 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         enc.setRenderPipelineState(spritePipeline)
         enc.setVertexBytes(&u, length: MemoryLayout<PondUniforms>.stride, index: 0)
         sprites.withUnsafeBytes { raw in
-            enc.setVertexBytes(raw.baseAddress!, length: raw.count, index: 1)   // ≤ 4 KB by construction
+            if raw.count <= 4096 {
+                enc.setVertexBytes(raw.baseAddress!, length: raw.count, index: 1)
+            } else {
+                // Larger draw lists go through a small ring of reusable shared buffers.
+                spriteRing = (spriteRing + 1) % 3
+                if spriteBuffers[spriteRing].map({ $0.length < raw.count }) ?? true {
+                    spriteBuffers[spriteRing] = device.makeBuffer(length: max(raw.count, 8192), options: .storageModeShared)
+                }
+                guard let buf = spriteBuffers[spriteRing] else { return }
+                buf.contents().copyMemory(from: raw.baseAddress!, byteCount: raw.count)
+                enc.setVertexBuffer(buf, offset: 0, index: 1)
+            }
         }
         enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: sprites.count)
     }

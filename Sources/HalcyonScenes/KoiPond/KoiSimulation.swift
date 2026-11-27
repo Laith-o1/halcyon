@@ -25,10 +25,16 @@ struct KoiSimulation {
 
     struct Ripple { var pos: SIMD2<Float>; var time: Float }
 
+    struct Petal { var pos: SIMD2<Float>; var vel: SIMD2<Float>; var angle: Float; var spin: Float; var size: Float }
+
+    struct Turtle { var pos: SIMD2<Float>; var heading: Float; var wander: Float; var phase: Float }
+
     private(set) var aspect: Float
     private(set) var koi: [Koi] = []
     private(set) var pads: [Pad] = []
     private(set) var ripple: Ripple?
+    private(set) var petals: [Petal] = []
+    private(set) var turtle: Turtle?
     var swimSpeed: Float = 1
     private var rng: SplitMix64
 
@@ -86,6 +92,23 @@ struct KoiSimulation {
     }
 
     mutating func ripple(at p: SIMD2<Float>, time: Float) { ripple = Ripple(pos: p, time: time) }
+
+    mutating func setPetalCount(_ n: Int) {
+        let n = max(0, min(n, 24))
+        while petals.count > n { petals.removeLast() }
+        while petals.count < n {
+            petals.append(Petal(pos: SIMD2(rng.float(0, aspect), rng.float(0, 1)),
+                                vel: SIMD2(rng.float(0.004, 0.012), rng.float(-0.004, 0.004)),
+                                angle: rng.float(0, 6.28), spin: rng.float(-0.4, 0.4), size: rng.float(0.032, 0.046)))
+        }
+    }
+
+    mutating func setTurtle(_ on: Bool) {
+        if on, turtle == nil {
+            turtle = Turtle(pos: SIMD2(rng.float(0.2, aspect - 0.2), rng.float(0.2, 0.8)), heading: rng.float(0, 6.28),
+                            wander: rng.float(0, 6.28), phase: 0)
+        } else if !on { turtle = nil }
+    }
 
     mutating func step(dt: Float, time: Float) {
         guard dt > 0 else { return }
@@ -157,6 +180,42 @@ struct KoiSimulation {
             koi[i] = k
         }
 
+        // Petals drift with a gentle current; ripple fronts push them outward.
+        for i in petals.indices {
+            var p = petals[i]
+            var v = p.vel
+            if let r = ripple {
+                let age = time - r.time
+                if age >= 0 && age < 4 {
+                    let d = p.pos - r.pos, l = simd_length(d)
+                    let front: Float = 0.03 + age * 0.16
+                    if l > 1e-4 && abs(l - front) < 0.05 { v += d / l * 0.06 * (1 - age / 4) }
+                }
+            }
+            p.pos += v * dt
+            p.angle += p.spin * dt
+            if p.pos.x > aspect + 0.03 { p.pos.x = -0.03 }
+            if p.pos.x < -0.03 { p.pos.x = aspect + 0.03 }
+            if p.pos.y > 1.03 { p.pos.y = -0.03 }
+            if p.pos.y < -0.03 { p.pos.y = 1.03 }
+            petals[i] = p
+        }
+
+        // The turtle paddles slowly and ignores the koi drama.
+        if var t = turtle {
+            t.wander += rng.float(-1, 1) * 0.8 * dt
+            var desired = SIMD2<Float>(cos(t.wander), sin(t.wander))
+            let m: Float = 0.12
+            if t.pos.x < m { desired.x += 3 }; if t.pos.x > aspect - m { desired.x -= 3 }
+            if t.pos.y < m { desired.y += 3 }; if t.pos.y > 1 - m { desired.y -= 3 }
+            var diff = atan2(desired.y, desired.x) - t.heading
+            diff = atan2(sin(diff), cos(diff))
+            t.heading += max(-0.5, min(0.5, diff)) * dt
+            t.pos += SIMD2(cos(t.heading), sin(t.heading)) * 0.012 * swimSpeed * dt
+            t.phase += dt * 2.2
+            turtle = t
+        }
+
         for i in pads.indices {
             pads[i].pos += pads[i].drift * dt
             pads[i].angle += pads[i].drift.x * dt * 3
@@ -166,11 +225,16 @@ struct KoiSimulation {
         }
     }
 
-    /// Draw list in back-to-front order: koi shadows, koi, pad shadows, pads.
+    /// Draw list in back-to-front order: turtle + koi shadows, turtle, koi, pad shadows, pads, petals.
     func sprites() -> [Sprite] {
         var out: [Sprite] = []
-        out.reserveCapacity(koi.count * 2 + pads.count * 2)
+        out.reserveCapacity(koi.count * 2 + pads.count * 2 + petals.count + 2)
         let shadowOffset = SIMD2<Float>(0.010, 0.018)
+        if let t = turtle {
+            let dir = SIMD2<Float>(cos(t.heading), sin(t.heading))
+            out.append(Sprite(pos: t.pos + shadowOffset, dir: dir, len: 0.105, bend: 0, phase: t.phase, kind: 14, seed: 0))
+            out.append(Sprite(pos: t.pos, dir: dir, len: 0.105, bend: 0, phase: t.phase, kind: 13, seed: 0))
+        }
         for k in koi {
             let dir = SIMD2<Float>(cos(k.heading), sin(k.heading))
             // Curve the body into the turn; sign flips because y points down.
@@ -188,6 +252,10 @@ struct KoiSimulation {
         for p in pads {
             out.append(Sprite(pos: p.pos, dir: SIMD2(cos(p.angle), sin(p.angle)), len: p.size,
                               bend: 0, phase: 0, kind: 10, seed: p.seed))
+        }
+        for p in petals {
+            out.append(Sprite(pos: p.pos, dir: SIMD2(cos(p.angle), sin(p.angle)), len: p.size,
+                              bend: 0, phase: 0, kind: 12, seed: 0))
         }
         return out
     }

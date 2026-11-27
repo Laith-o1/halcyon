@@ -173,7 +173,7 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [x] Settings: koi count, swim speed, water speed, ripple strength, lily pads, pixel size
   - [x] `--snapshot` dev mode + render test; README images rendered by the engine itself
   - [ ] Watch it live on an uncovered desktop and tune the feel (speeds, ripple size)
-  - [ ] Optional props: small pufferfish/turtle, falling petals
+  - [x] Extras: floating cherry petals (drift, spin, pushed outward by ripple fronts) and a paddling turtle with a plated shell; settings `Petals` (0–24) and `Turtle` toggle; draw lists over 4 KB use a triple-buffered MTLBuffer ring (tested)
   - [x] Energy measurement (`scripts/bench.sh`, `--bench N` forces visible rendering). M-series, 30 fps unless noted, idle GPU baseline 3%:
 
     | Wallpaper | CPU (1 core) | GPU before (2 px/pt) | GPU after |

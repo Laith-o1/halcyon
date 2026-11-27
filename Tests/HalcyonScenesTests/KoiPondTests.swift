@@ -8,6 +8,17 @@ final class KoiSimulationTests: XCTestCase {
         sim.koi.map { simd_length($0.pos - p) }.reduce(0, +) / Float(sim.koi.count)
     }
 
+    func testPetalsAndTurtleStayAround() {
+        var sim = KoiSimulation(aspect: 1.6, seed: 5)
+        sim.setPetalCount(10); sim.setTurtle(true)
+        var t: Float = 0
+        for _ in 0..<(30 * 120) { sim.step(dt: 1.0 / 30, time: t); t += 1.0 / 30 }   // two minutes
+        for p in sim.petals { XCTAssert((-0.05...1.65).contains(p.pos.x) && (-0.05...1.05).contains(p.pos.y)) }
+        let turtle = try! XCTUnwrap(sim.turtle)
+        XCTAssert((0...1.6).contains(turtle.pos.x) && (0...1).contains(turtle.pos.y))
+        sim.setTurtle(false); XCTAssertNil(sim.turtle)
+    }
+
     func testKoiStayInsidePond() {
         var sim = KoiSimulation(aspect: 1.6, seed: 1)
         sim.setKoiCount(20)
@@ -41,6 +52,9 @@ final class KoiSimulationTests: XCTestCase {
         sim.setKoiCount(999); sim.setPadCount(999)
         XCTAssertEqual(sim.koi.count, 24); XCTAssertEqual(sim.pads.count, 8)
         XCTAssertLessThanOrEqual(sim.sprites().count * MemoryLayout<Sprite>.stride, 4096)
+        sim.setPetalCount(999); sim.setTurtle(true)
+        XCTAssertEqual(sim.petals.count, 24)
+        XCTAssertGreaterThan(sim.sprites().count * MemoryLayout<Sprite>.stride, 4096, "big lists use the buffer ring")
         XCTAssertEqual(MemoryLayout<Sprite>.stride, 48)
     }
 }

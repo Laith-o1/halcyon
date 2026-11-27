@@ -210,6 +210,47 @@ enum KoiPondShaders {
             return float4(c * a * in.alpha, a * in.alpha);   // premultiplied
         }
 
+        // Floating petal: a small teardrop with a notch.
+        if (kind == 12) {
+            float2 q = L / float2(0.55, 0.38);
+            float d = length(q - float2(0.15, 0.0)) - (0.55 - 0.25 * q.x);
+            bool notch = q.x > 0.45 && abs(q.y) < 0.12;
+            if (d > 0.0 || notch) discard_fragment();
+            float3 c = mix(float3(0.99, 0.78, 0.86), float3(0.96, 0.52, 0.68), saturate(-q.x * 0.6 + 0.4));
+            if (d > -cell * 1.6) c *= 0.85;
+            return float4(c * 0.95 * in.alpha, 0.95 * in.alpha);
+        }
+
+        // Turtle (13) and its shadow (14): shell, head, paddling flippers.
+        if (kind == 13 || kind == 14) {
+            float swing = sin(in.phase) * 0.5;
+            float2 shellR = float2(0.30, 0.24);
+            bool shell = length(L / shellR) < 1.0;
+            bool head = length((L - float2(0.40, 0.0)) / float2(0.10, 0.08)) < 1.0;
+            bool tail = length((L - float2(-0.33, 0.0)) / float2(0.07, 0.03)) < 1.0;
+            bool flip = false;
+            for (int i = 0; i < 4; i++) {
+                float sx = i < 2 ? 0.17 : -0.17, sy = (i % 2 == 0) ? 1.0 : -1.0;
+                float a = (i < 2 ? 0.6 : -0.5) + swing * (i < 2 ? 1.0 : -0.7) * sy;
+                float2 p = L - float2(sx, 0.24 * sy);
+                float2 r = float2(p.x * cos(a) + p.y * sin(a) * sy, -p.x * sin(a) * sy + p.y * cos(a));
+                flip = flip || length(r / float2(0.12, 0.05)) < 1.0;
+            }
+            if (!(shell || head || tail || flip)) discard_fragment();
+            if (kind == 14) { float sa = 0.22 * in.alpha; return float4(float3(0.02, 0.18, 0.24) * sa, sa); }
+            float3 skin = float3(0.47, 0.62, 0.35);
+            float3 c = skin;
+            if (shell) {
+                float2 g = L * 9.0;
+                float2 cellId = floor(g + float2(0.0, fmod(floor(g.x), 2.0) * 0.5));
+                float plate = hash1(cellId + 3.0);
+                c = mix(float3(0.33, 0.42, 0.20), float3(0.48, 0.55, 0.26), plate);
+                if (length(L / shellR) > 1.0 - cell * 5.0) c = float3(0.26, 0.33, 0.16);
+            }
+            if (head && abs(L.y) > 0.025 && abs(L.y) < 0.045 && L.x > 0.43) c = float3(0.05);
+            return float4(c * in.alpha, in.alpha);
+        }
+
         // Lily pads.
         float r = length(L);
         float ang = atan2(L.y, L.x);
