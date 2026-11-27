@@ -4,7 +4,7 @@
 > Interactive 2D/3D wallpapers, shaders, video and web; a plugin format so we can keep adding wallpapers; lock-screen support.
 > **This file is the source of truth for what we're building. Update it as decisions change.**
 
-Status: **Phase 1 done, Phase 2 (koi pond) in progress** (created 2026-11-27)
+Status: **Phase 2 done (koi pond); next: Phase 4 runtimes, Phase 3 lock screen needs user OK** (created 2026-11-27)
 
 ---
 
@@ -163,13 +163,18 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [x] Offscreen `renderStill()` (previews, lock-screen still, visual tests)
   - [x] Verified: renders at desktop level; covered/battery → 0 fps, ~0.2% CPU (`HALCYON_DEBUG=1` logs decisions)
   - [ ] Energy measurement while visible (powermetrics / Activity Monitor), needs an uncovered desktop
-- **Phase 2: Koi Pond (SceneRuntime)** ⏳ next
-  - [ ] Softer, wavier caustic water (shared with Calm Water)
-  - [ ] Original pixel-art koi sprite sheets (generated procedurally in code: no third-party assets)
-  - [ ] Koi steering: wander, separation, edge avoidance, attract-to-ripple then scatter; simulated at 15 Hz with interpolation
-  - [ ] Body wiggle + soft shadows, lily pads, small props
-  - [ ] Settings: koi count, water speed, ripple strength
-  - [ ] Snapshot test + register as built-in `koi-pond`
+- **Phase 2: Koi Pond (SceneRuntime)** ✅ (2026-11-27)
+  - [x] `HalcyonScenes` module; scenes self-register (`KoiPondRuntime.register`) so the engine stays agnostic
+  - [x] Softer, wavier caustic water + slow wave bands + click ripple rings (Calm Water softened too)
+  - [x] Original pixel-art koi drawn procedurally in the shader (6 varieties: kohaku, showa, ogon, chagoi, tancho, yellow/black); no bitmap assets
+  - [x] Body bend into turns + tail swing, translucent fins, eyes, outline pixels, premultiplied soft shadows
+  - [x] Steering: wander, separation, edge avoidance, staggered attract-to-ripple → orbit → scatter (unit-tested)
+  - [x] Lily pads with notches, veins, pink flowers; gentle drift; pads cast shadows
+  - [x] Settings: koi count, swim speed, water speed, ripple strength, lily pads, pixel size
+  - [x] `--snapshot` dev mode + render test; README images rendered by the engine itself
+  - [ ] Watch it live on an uncovered desktop and tune the feel (speeds, ripple size)
+  - [ ] Optional props: small pufferfish/turtle, falling petals
+  - [ ] Energy measurement while visible (Phase 1 carry-over)
 - **Phase 3: Lock screen.** Static snapshot (route 1) → RE findings → animated aerial (route 2) → `.saver` (route 3). ⚠️ Modifies system wallpaper files: ask the user first.
 - **Phase 4: More runtimes and wallpapers.** Video, Web (JS bridge), a 3D scene (RealityKit or raw Metal), gallery UI, pack import (drag a `.halcyon` folder in).
 - **Phase 5: Polish.** App bundle + Info.plist, per-Space wallpapers, launch at login, signed and notarized DMG, Sparkle updates, docs for pack authors.

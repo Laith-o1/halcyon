@@ -7,11 +7,19 @@ pause or slow down on battery.
 
 > Status: early development. See [PLAN.md](PLAN.md) for the roadmap.
 
+| Koi Pond (built-in scene) | Calm Water (shader pack) |
+|---|---|
+| ![Koi Pond](docs/images/koi-pond.jpg) | ![Calm Water](docs/images/calm-water.jpg) |
+
+Click empty desktop and the koi swim over and circle the ripple, then scatter.
+
 ## Run it
 
 ```sh
 swift build
-.build/debug/Halcyon --packs "$PWD/Wallpapers" --wallpaper calm-water
+.build/debug/Halcyon --packs "$PWD/Wallpapers" --wallpaper koi-pond
+# render a still without touching the desktop:
+.build/debug/Halcyon --snapshot pond.png --wallpaper koi-pond --click 0.5,0.5,3
 ```
 
 A drop icon appears in the menu bar: pick a wallpaper, tweak its settings, pause,

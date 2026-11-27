@@ -10,8 +10,11 @@ let package = Package(
     ],
     targets: [
         .target(name: "HalcyonCore"),
-        .executableTarget(name: "Halcyon", dependencies: ["HalcyonCore"]),
+        // Native scene wallpapers (koi pond, ...). Each registers itself with RuntimeFactory.
+        .target(name: "HalcyonScenes", dependencies: ["HalcyonCore"]),
+        .executableTarget(name: "Halcyon", dependencies: ["HalcyonCore", "HalcyonScenes"]),
         .testTarget(name: "HalcyonCoreTests", dependencies: ["HalcyonCore"]),
+        .testTarget(name: "HalcyonScenesTests", dependencies: ["HalcyonCore", "HalcyonScenes"]),
     ],
     swiftLanguageModes: [.v5]
 )

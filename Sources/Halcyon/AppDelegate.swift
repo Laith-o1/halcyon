@@ -22,6 +22,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         BuiltInWallpapers.register(in: registry)
         registry.reload()
 
+        // Dev: --snapshot out.png [--wallpaper id] [--size 1728x1117] [--click 0.5,0.5,1.5]
+        if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
+            Snapshot.run(registry: registry, args: args, output: args[i + 1])
+            exit(0)
+        }
+
         do {
             engine = try WallpaperEngine(registry: registry)
         } catch {

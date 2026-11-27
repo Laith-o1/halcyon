@@ -1,0 +1,207 @@
+import Foundation
+import HalcyonCore
+import Metal
+import MetalKit
+import QuartzCore
+
+struct PondUniforms {
+    var resolution: SIMD2<Float> = .zero
+    var aspect: Float = 1.6
+    var time: Float = 0
+    var clickCount: Int32 = 0
+    var rippleK: Float = 1
+    var waterSpeed: Float = 0.6
+    var pixel: Float = 6
+    var clicks: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>,
+                 SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) =
+        (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
+}
+
+struct Sprite {
+    var pos: SIMD2<Float>
+    var dir: SIMD2<Float>
+    var len: Float
+    var bend: Float
+    var phase: Float
+    var kind: Float
+    var seed: Float
+    var alpha: Float = 1
+    var pad: SIMD2<Float> = .zero
+}
+
+/// The koi pond: caustic water, pixel-art koi that wander, gather around clicks, then scatter.
+@MainActor
+public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
+    public static let sceneID = "koi-pond"
+
+    public static let manifest = WallpaperManifest(
+        id: "koi-pond", name: "Koi Pond", version: "1.0.0", author: "Halcyon",
+        type: .scene, entry: sceneID, interactive: ["click"], defaultFps: 30,
+        settings: [
+            SettingSpec(key: "koi", label: "Koi", kind: .slider, defaultValue: 10, min: 3, max: 20),
+            SettingSpec(key: "swim", label: "Swim speed", kind: .slider, defaultValue: 1, min: 0.3, max: 2),
+            SettingSpec(key: "water", label: "Water speed", kind: .slider, defaultValue: 0.6, min: 0.1, max: 1.5),
+            SettingSpec(key: "ripple", label: "Ripple strength", kind: .slider, defaultValue: 1, min: 0, max: 2),
+            SettingSpec(key: "pads", label: "Lily pads", kind: .slider, defaultValue: 4, min: 0, max: 8),
+            SettingSpec(key: "pixel", label: "Pixel size", kind: .slider, defaultValue: 3, min: 1.5, max: 6),
+        ])
+
+    /// Register with the engine. Call once at app launch.
+    public static func register(in registry: WallpaperRegistry) {
+        RuntimeFactory.shared.registerScene(sceneID) { _, device in try KoiPondRuntime(device: device) }
+        registry.registerBuiltIn(WallpaperPack(manifest: manifest))
+    }
+
+    private let device: MTLDevice
+    private let queue: MTLCommandQueue
+    private let waterPipeline: MTLRenderPipelineState
+    private let spritePipeline: MTLRenderPipelineState
+    private var uniforms = PondUniforms()
+    private var sim: KoiSimulation
+    private let start = CACurrentMediaTime()
+    private var lastFrame: CFTimeInterval?
+    private var clicks: [SIMD4<Float>] = []
+    private var pixelPoints: Float = 3
+    private var backingScale: Float = 2
+
+    public init(device: MTLDevice, seed: UInt64 = UInt64(Date().timeIntervalSince1970)) throws {
+        self.device = device
+        guard let q = device.makeCommandQueue() else { throw PackError.invalid("no Metal command queue") }
+        queue = q
+        let lib = try device.makeLibrary(source: KoiPondShaders.source, options: nil)
+
+        let w = MTLRenderPipelineDescriptor()
+        w.vertexFunction = lib.makeFunction(name: "pond_vertex")
+        w.fragmentFunction = lib.makeFunction(name: "water_fragment")
+        w.colorAttachments[0].pixelFormat = .bgra8Unorm
+        waterPipeline = try device.makeRenderPipelineState(descriptor: w)
+
+        let s = MTLRenderPipelineDescriptor()
+        s.vertexFunction = lib.makeFunction(name: "sprite_vertex")
+        s.fragmentFunction = lib.makeFunction(name: "sprite_fragment")
+        let ca = s.colorAttachments[0]!
+        ca.pixelFormat = .bgra8Unorm
+        ca.isBlendingEnabled = true
+        ca.sourceRGBBlendFactor = .one                 // premultiplied alpha
+        ca.destinationRGBBlendFactor = .oneMinusSourceAlpha
+        ca.sourceAlphaBlendFactor = .one
+        ca.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        spritePipeline = try device.makeRenderPipelineState(descriptor: s)
+
+        sim = KoiSimulation(aspect: 1.6, seed: seed)
+        super.init()
+        apply(settings: [:])
+    }
+
+    // MARK: WallpaperRuntime
+
+    public func attach(to view: MTKView) throws {
+        view.colorPixelFormat = .bgra8Unorm
+        view.delegate = self
+        let size = view.drawableSize
+        if size.width > 0, size.height > 0 { sim.setAspect(Float(size.width / size.height)) }
+        backingScale = Float(view.window?.backingScaleFactor ?? 2)
+    }
+
+    public func detach() {}
+
+    public func handle(_ event: DesktopInputEvent) {
+        guard case .click(let uv) = event else { return }
+        let p = SIMD2<Float>(uv.x * sim.aspect, uv.y)
+        let t = now()
+        clicks.append(SIMD4(p.x, p.y, t, 0))
+        if clicks.count > 8 { clicks.removeFirst(clicks.count - 8) }
+        sim.ripple(at: p, time: t)
+    }
+
+    public func apply(settings: [String: Double]) {
+        func v(_ k: String) -> Float {
+            Float(settings[k] ?? Self.manifest.settings.first { $0.key == k }!.defaultValue)
+        }
+        sim.setKoiCount(Int(v("koi").rounded()))
+        sim.setPadCount(Int(v("pads").rounded()))
+        sim.swimSpeed = v("swim")
+        uniforms.waterSpeed = v("water")
+        uniforms.rippleK = v("ripple")
+        pixelPoints = v("pixel")
+    }
+
+    public func renderStill(size: CGSize, time: Double, clicks extra: [(SIMD2<Float>, Double)]) throws -> CGImage {
+        sim.setAspect(Float(size.width / size.height))
+        var u = uniforms
+        u.time = Float(time)
+        u.resolution = SIMD2(Float(size.width), Float(size.height))
+        u.aspect = sim.aspect
+        u.pixel = pixelPoints * 2
+        let ring = extra.suffix(8).map { SIMD4<Float>($0.0.x * sim.aspect, $0.0.y, Float(time - $0.1), 0) }
+        setClicks(&u, ring)
+        // Simulate up to `time` so the still shows fish reacting to the clicks.
+        let lead = Float(extra.map(\.1).max() ?? 0)
+        let dt: Float = 1.0 / 30.0
+        var t = Float(time) - lead - 4
+        while t < Float(time) {
+            for c in ring where abs(c.z - t) < dt / 2 { sim.ripple(at: SIMD2(c.x, c.y), time: c.z) }
+            sim.step(dt: dt, time: t)
+            t += dt
+        }
+        let sprites = sim.sprites()
+        return try OffscreenRenderer.render(device: device, queue: queue, size: size) { enc in
+            self.encode(enc, uniforms: &u, sprites: sprites)
+        }
+    }
+
+    // MARK: MTKViewDelegate
+
+    public func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        if size.width > 0, size.height > 0 { sim.setAspect(Float(size.width / size.height)) }
+        backingScale = Float(view.window?.backingScaleFactor ?? 2)
+    }
+
+    public func draw(in view: MTKView) {
+        let t = CACurrentMediaTime()
+        let dt = Float(min(t - (lastFrame ?? t), 0.1))   // clamp: no jumps after a long pause
+        lastFrame = t
+        let time = now()
+        sim.step(dt: dt, time: time)
+
+        guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
+              let cmd = queue.makeCommandBuffer(), let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else { return }
+        uniforms.time = time
+        uniforms.resolution = SIMD2(Float(view.drawableSize.width), Float(view.drawableSize.height))
+        uniforms.aspect = sim.aspect
+        uniforms.pixel = pixelPoints * backingScale
+        clicks.removeAll { time - $0.z > 4.5 }
+        setClicks(&uniforms, clicks)
+        let sprites = sim.sprites()
+        encode(enc, uniforms: &uniforms, sprites: sprites)
+        enc.endEncoding()
+        cmd.present(drawable)
+        cmd.commit()
+    }
+
+    // MARK: Drawing
+
+    private func encode(_ enc: MTLRenderCommandEncoder, uniforms u: inout PondUniforms, sprites: [Sprite]) {
+        enc.setRenderPipelineState(waterPipeline)
+        enc.setFragmentBytes(&u, length: MemoryLayout<PondUniforms>.stride, index: 0)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+
+        guard !sprites.isEmpty else { return }
+        enc.setRenderPipelineState(spritePipeline)
+        enc.setVertexBytes(&u, length: MemoryLayout<PondUniforms>.stride, index: 0)
+        sprites.withUnsafeBytes { raw in
+            enc.setVertexBytes(raw.baseAddress!, length: raw.count, index: 1)   // ≤ 4 KB by construction
+        }
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: sprites.count)
+    }
+
+    private func setClicks(_ u: inout PondUniforms, _ list: [SIMD4<Float>]) {
+        withUnsafeMutableBytes(of: &u.clicks) { raw in
+            let buf = raw.bindMemory(to: SIMD4<Float>.self)
+            for i in 0..<8 { buf[i] = i < list.count ? list[i] : .zero }
+        }
+        u.clickCount = Int32(min(list.count, 8))
+    }
+
+    private func now() -> Float { Float(CACurrentMediaTime() - start) }
+}

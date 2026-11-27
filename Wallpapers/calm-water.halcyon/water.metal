@@ -50,8 +50,8 @@ float4 wallpaper(float2 uv, constant HalcyonUniforms& u) {
 
     float e1 = cellEdge(q, t * 0.9);
     float e2 = cellEdge(q * 1.7 + 3.1, t * 1.2 + 1.7);
-    float caustic = pow(1.0 - smoothstep(0.0, 0.16, e1), 2.2) * 0.75
-                  + pow(1.0 - smoothstep(0.0, 0.12, e2), 2.0) * 0.35;
+    float caustic = pow(1.0 - smoothstep(0.0, 0.07, e1), 2.0) * 0.55
+                  + pow(1.0 - smoothstep(0.0, 0.05, e2), 1.5) * 0.25;
 
     // Depth gradient: deeper (darker) toward the edges.
     float vignette = smoothstep(1.25, 0.25, length(uv - 0.5) * 1.6);
