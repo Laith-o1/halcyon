@@ -183,7 +183,8 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [x] Installed koi loop as "Tahoe Day" (original sha256 prefix `2cdb8d04ca6a7d3d` backed up)
   - [x] **Confirmed by user (2026-11-27): the lock screen plays the Halcyon koi loop** after selecting Tahoe Day in System Settings
   - [ ] Does it survive a reboot / the scheduled Aerial manifest refresh? (re-check after next restart)
-  - [ ] Menu items: "Use on Lock Screen" / "Restore Apple Aerial"
+  - [x] Menu › Lock Screen: status, “Use <wallpaper> on Lock Screen…” (confirm → child-process export with live % → install → offer to open Wallpaper Settings; video packs install directly), “Restore Apple Aerial”, “Open Wallpaper Settings”
+  - [ ] User to try the menu flow end-to-end (menus can't be clicked from the CLI session)
   - [ ] Fallback route 1 (static still) and route 3 (`.saver`) if the Aerial route fails
 - **Phase 4: More runtimes and wallpapers** ⏳
   - [x] `setFrameBudget(_:)` hook so non-Metal runtimes obey the governor

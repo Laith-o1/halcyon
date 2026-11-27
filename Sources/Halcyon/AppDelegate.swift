@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var engine: WallpaperEngine!
     private let registry = WallpaperRegistry()
+    private let lockScreen = LockScreenController()
     private let defaults = UserDefaults.standard
 
     private enum Key {
@@ -48,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             engine.loadSettings(saved)
         }
         engine.onStatusChange = { [weak self] in self?.refreshIcon() }
+        lockScreen.onChange = { [weak self] in self?.statusItem?.menu?.update() }
         engine.start()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -120,6 +122,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         battery.submenu = sub
         menu.addItem(battery)
 
+        let lock = NSMenuItem(title: "Lock Screen", action: nil, keyEquivalent: "")
+        let lockMenu = NSMenu()
+        let lockStatus = NSMenuItem(title: lockScreen.statusText(), action: nil, keyEquivalent: "")
+        lockStatus.isEnabled = false
+        lockMenu.addItem(lockStatus)
+        if let pack = engine.currentPack {
+            let use = NSMenuItem(title: "Use “\(pack.manifest.name)” on Lock Screen…", action: #selector(useOnLockScreen), keyEquivalent: "")
+            use.target = self
+            if case .exporting = lockScreen.state { use.isEnabled = false }
+            lockMenu.addItem(use)
+        }
+        let restore = NSMenuItem(title: "Restore Apple Aerial", action: #selector(restoreAerial), keyEquivalent: "")
+        restore.target = self
+        restore.isEnabled = lockScreen.installed != nil
+        lockMenu.addItem(restore)
+        let settings = NSMenuItem(title: "Open Wallpaper Settings", action: #selector(openWallpaperSettings), keyEquivalent: "")
+        settings.target = self
+        lockMenu.addItem(settings)
+        lock.submenu = lockMenu
+        menu.addItem(lock)
+
         let status = NSMenuItem(title: statusLine(), action: nil, keyEquivalent: "")
         status.isEnabled = false
         menu.addItem(status)
@@ -163,6 +186,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func togglePause() { engine.userPaused.toggle() }
+
+    @objc private func useOnLockScreen() {
+        if let pack = engine.currentPack { lockScreen.useOnLockScreen(pack) }
+    }
+    @objc private func restoreAerial() { lockScreen.restore() }
+    @objc private func openWallpaperSettings() { LockScreenController.openWallpaperSettings() }
 
     @objc private func pickBatteryMode(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let mode = BatteryMode(rawValue: raw) else { return }

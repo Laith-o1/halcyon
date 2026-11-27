@@ -25,6 +25,7 @@ enum LockScreenCommands {
         }
         if let s = arg(args, "--seconds").flatMap(Double.init) { o.seconds = s }
         if let f = arg(args, "--fps").flatMap(Int.init) { o.fps = f }
+        setvbuf(stdout, nil, _IOLBF, 0)                   // progress lines reach a pipe immediately
         RuntimeFactory.shared.sceneSeed = 2026            // identical A/B instances for the crossfade
         let start = Date()
         var lastPct = -1
