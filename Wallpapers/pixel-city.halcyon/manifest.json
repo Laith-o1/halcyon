@@ -1,0 +1,9 @@
+{
+  "id": "pixel-city", "name": "Pixel City", "version": "1.0.0", "author": "Halcyon",
+  "type": "shader", "entry": "city.metal", "interactive": ["click"], "defaultFps": 15, "renderScale": 1,
+  "settings": [
+    { "key": "pixel",  "label": "Pixel size",  "kind": "slider", "default": 4,   "min": 2,   "max": 8 },
+    { "key": "shift",  "label": "Time shift (h)", "kind": "slider", "default": 0, "min": -12, "max": 12 },
+    { "key": "traffic", "label": "Traffic",    "kind": "slider", "default": 1,   "min": 0,   "max": 2 }
+  ]
+}

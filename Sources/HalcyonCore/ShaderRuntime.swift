@@ -16,6 +16,18 @@ struct ShaderUniforms {
         (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
     /// Up to 16 settings values, in manifest order.
     var params: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) = (.zero, .zero, .zero, .zero)
+    /// x = local time of day (0…1, 0.5 = noon), y = day of year (0…1), z/w reserved.
+    var env: SIMD4<Float> = .zero
+}
+
+/// Local time of day as 0…1 (0.5 = noon) and day of year as 0…1.
+func environmentNow(_ date: Date = Date()) -> SIMD4<Float> {
+    let cal = Calendar.current
+    let c = cal.dateComponents([.hour, .minute, .second], from: date)
+    let h: Int = c.hour ?? 0, m: Int = c.minute ?? 0, sec: Int = c.second ?? 0
+    let secs = Double(h * 3600 + m * 60 + sec)
+    let doy = Double(cal.ordinality(of: .day, in: .year, for: date) ?? 1)
+    return SIMD4(Float(secs / 86400), Float(doy / 366), 0, 0)
 }
 
 /// Runs a data-only shader pack. The pack's `.metal` file defines:
@@ -37,6 +49,7 @@ public final class ShaderRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         float2 _pad;
         float4 clicks[8];
         float4 params[4];
+        float4 env;          // x: local time of day 0…1 (0.5 = noon), y: day of year 0…1
     };
     inline float param(constant HalcyonUniforms& u, int i) { return u.params[i / 4][i % 4]; }
     struct HalcyonVOut { float4 position [[position]]; float2 uv; };
@@ -58,6 +71,8 @@ public final class ShaderRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
     private let pipeline: MTLRenderPipelineState
     private var uniforms = ShaderUniforms()
     private var clickRing: [SIMD4<Float>] = []
+    /// Stills/tests: force the time of day (0…1) instead of the clock.
+    public var timeOfDayOverride: Float?
     private let start = CACurrentMediaTime()
 
     public init(pack: WallpaperPack, device: MTLDevice) throws {
@@ -114,6 +129,7 @@ public final class ShaderRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
     public func renderStill(size: CGSize, time: Double, clicks: [(SIMD2<Float>, Double)]) throws -> CGImage {
         var u = uniforms
         u.time = Float(time)
+        if let override = timeOfDayOverride { u.env = SIMD4(override, 0.5, 0, 0) } else { u.env = environmentNow() }
         u.resolution = SIMD2(Float(size.width), Float(size.height))
         let ring = clicks.suffix(8).map { SIMD4<Float>($0.0.x, $0.0.y, Float(time - $0.1), 0) }
         withUnsafeMutableBytes(of: &u.clicks) { raw in
@@ -132,6 +148,7 @@ public final class ShaderRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
               let cmd = queue.makeCommandBuffer(), let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else { return }
         uniforms.time = now()
+        uniforms.env = environmentNow()
         uniforms.resolution = SIMD2(Float(view.drawableSize.width), Float(view.drawableSize.height))
         enc.setRenderPipelineState(pipeline)
         enc.setFragmentBytes(&uniforms, length: MemoryLayout<ShaderUniforms>.stride, index: 0)

@@ -31,6 +31,7 @@ float4 wallpaper(float2 uv, constant HalcyonUniforms& u) {
     // uv: 0…1, (0,0) top-left
     // u.time, u.resolution (pixels), u.mouse (0…1), u.clicks[i] = (x, y, clickTime, 0), u.clickCount
     // param(u, i): settings values in manifest order (up to 16)
+    // u.env.x: local time of day 0…1 (0.5 = noon), u.env.y: day of year 0…1
     return float4(uv, 0.5 + 0.5 * sin(u.time), 1);
 }
 ```

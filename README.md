@@ -16,6 +16,8 @@ pause or slow down on battery.
 | ![Calm Water](docs/images/calm-water.jpg) | ![Fireflies](docs/images/fireflies.jpg) |
 | **Rain on Glass** | **Lava Lamp** · **Terminal Rain** |
 | ![Rain on Glass](docs/images/rain-glass.jpg) | ![Lava Lamp](docs/images/lava-lamp.jpg) ![Terminal Rain](docs/images/terminal-rain.jpg) |
+| **Pixel City** (follows your time of day) | |
+| ![Pixel City](docs/images/pixel-city.jpg) | |
 
 Click empty desktop and the koi swim over and circle the ripple, then scatter.
 
@@ -62,7 +64,7 @@ float4 wallpaper(float2 uv, constant HalcyonUniforms& u) {
 }
 ```
 
-Full guide: [docs/packs.md](docs/packs.md). Uniforms: `time`, `resolution`, `mouse` (0…1, top-left origin), `clicks[8]` (xy, click time), `clickCount`, and `param(u, i)`.
+Full guide: [docs/packs.md](docs/packs.md). Uniforms: `time`, `resolution`, `mouse` (0…1, top-left origin), `clicks[8]` (xy, click time), `clickCount`, `env.x` (local time of day 0…1), and `param(u, i)`.
 Drop the folder into `~/Library/Application Support/Halcyon/Wallpapers/` and choose **Reload Wallpapers**.
 
 ### Video wallpapers

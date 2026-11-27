@@ -23,6 +23,7 @@ enum Snapshot {
         }
         do {
             let runtime = try RuntimeFactory.shared.makeRuntime(for: pack, device: device)
+            if let tod = arg("--tod").flatMap(Float.init), let shader = runtime as? ShaderRuntime { shader.timeOfDayOverride = tod }
             let image = try runtime.renderStill(size: size, time: 20, clicks: clicks)
             try OffscreenRenderer.writePNG(image, to: URL(fileURLWithPath: output))
             print("wrote \(output)")
