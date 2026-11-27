@@ -25,10 +25,15 @@ public protocol WallpaperRuntime: AnyObject {
     /// The governor's decision for this display (0 = paused). Metal runtimes can ignore it because
     /// the engine pauses their view; video/web runtimes must stop their own playback.
     func setFrameBudget(_ fps: Int)
+    func renderFrame(size: CGSize, time: Double, dt: Double) throws -> CGImage
 }
 
 public extension WallpaperRuntime {
     func setFrameBudget(_ fps: Int) {}
+    /// Advance by `dt` and render the frame at `time` (video export). Stateless runtimes just render a still.
+    func renderFrame(size: CGSize, time: Double, dt: Double) throws -> CGImage {
+        try renderStill(size: size, time: time, clicks: [])
+    }
 }
 
 /// Builds runtimes for a pack. Native scenes (e.g. the koi pond) register themselves here,
@@ -39,6 +44,9 @@ public final class RuntimeFactory {
 
     public static let shared = RuntimeFactory()
     private var scenes: [String: SceneBuilder] = [:]
+    /// Fixed seed for scenes (exports need two identical instances to crossfade a seamless loop).
+    /// nil = a fresh random scene each time.
+    public var sceneSeed: UInt64?
 
     public func registerScene(_ id: String, builder: @escaping SceneBuilder) { scenes[id] = builder }
 

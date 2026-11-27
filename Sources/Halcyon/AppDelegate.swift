@@ -23,6 +23,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         registry.reload()
 
         // Dev: --snapshot out.png [--wallpaper id] [--size 1728x1117] [--click 0.5,0.5,1.5]
+        if let out = LockScreenCommands.arg(args, "--export-loop") {
+            exit(LockScreenCommands.exportLoop(registry: registry, args: args, output: out))
+        }
+        if let verb = LockScreenCommands.arg(args, "--lockscreen") {
+            exit(LockScreenCommands.lockscreen(args: args, verb: verb))
+        }
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             Snapshot.run(registry: registry, args: args, output: args[i + 1])
             exit(0)

@@ -175,7 +175,15 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [ ] Watch it live on an uncovered desktop and tune the feel (speeds, ripple size)
   - [ ] Optional props: small pufferfish/turtle, falling petals
   - [ ] Energy measurement while visible (Phase 1 carry-over)
-- **Phase 3: Lock screen.** Static snapshot (route 1) → RE findings → animated aerial (route 2) → `.saver` (route 3). ⚠️ Modifies system wallpaper files: ask the user first.
+- **Phase 3: Lock screen** ⏳ (user approved 2026-11-27)
+  - [x] `renderFrame(size:time:dt:)` on every runtime + deterministic `sceneSeed`
+  - [x] `LoopExporter`: any wallpaper → seamless HEVC loop (A/B crossfade with two identically-seeded runtimes, O(1) memory). 4K/30 s koi loop: 45 s to render, ~50 MB
+  - [x] `LockScreenAerial`: status / install / restore in the *user* Aerial store, original moved to `~/Library/Application Support/Halcyon/Backups/aerials` (unit-tested, byte-exact restore)
+  - [x] CLI: `--export-loop`, `--lockscreen status|install|restore`
+  - [x] Installed koi loop as "Tahoe Day" (original sha256 prefix `2cdb8d04ca6a7d3d` backed up)
+  - [ ] **User check:** select Tahoe Day in System Settings > Wallpaper, lock the screen; does it show the koi loop? Does it survive a reboot / manifest refresh?
+  - [ ] Menu items: "Use on Lock Screen" / "Restore Apple Aerial"
+  - [ ] Fallback route 1 (static still) and route 3 (`.saver`) if the Aerial route fails
 - **Phase 4: More runtimes and wallpapers** ⏳
   - [x] `setFrameBudget(_:)` hook so non-Metal runtimes obey the governor
   - [x] `VideoRuntime`: muted AVPlayerLooper, aspect-fill, never blocks display sleep, stops at 0 fps, still via AVAssetImageGenerator (tested with a generated clip, no binary fixtures)

@@ -48,7 +48,10 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
 
     /// Register with the engine. Call once at app launch.
     public static func register(in registry: WallpaperRegistry) {
-        RuntimeFactory.shared.registerScene(sceneID) { _, device in try KoiPondRuntime(device: device) }
+        RuntimeFactory.shared.registerScene(sceneID) { _, device in
+            if let seed = RuntimeFactory.shared.sceneSeed { return try KoiPondRuntime(device: device, seed: seed) }
+            return try KoiPondRuntime(device: device)
+        }
         registry.registerBuiltIn(WallpaperPack(manifest: manifest))
     }
 
@@ -144,6 +147,21 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
             sim.step(dt: dt, time: t)
             t += dt
         }
+        let sprites = sim.sprites()
+        return try OffscreenRenderer.render(device: device, queue: queue, size: size) { enc in
+            self.encode(enc, uniforms: &u, sprites: sprites)
+        }
+    }
+
+    public func renderFrame(size: CGSize, time: Double, dt: Double) throws -> CGImage {
+        sim.setAspect(Float(size.width / size.height))
+        sim.step(dt: Float(dt), time: Float(time))
+        var u = uniforms
+        u.time = Float(time)
+        u.resolution = SIMD2(Float(size.width), Float(size.height))
+        u.aspect = sim.aspect
+        u.pixel = pixelPoints * Float(size.height) / 1117   // keep the on-screen pixel size at any export size
+        setClicks(&u, [])
         let sprites = sim.sprites()
         return try OffscreenRenderer.render(device: device, queue: queue, size: size) { enc in
             self.encode(enc, uniforms: &u, sprites: sprites)

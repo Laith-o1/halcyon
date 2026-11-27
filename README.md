@@ -61,6 +61,19 @@ Drop the folder into `~/Library/Application Support/Halcyon/Wallpapers/` and cho
 Use HEVC (`hvc1`) for hardware decoding. Video is muted, never keeps the display awake,
 and stops completely whenever the desktop is hidden (or on battery, by default).
 
+## Lock screen (experimental)
+
+macOS only plays Apple Aerials on the lock screen, so Halcyon records your wallpaper to a
+seamless HEVC loop and swaps it in as the video of an Aerial you already downloaded.
+The original is backed up and can be restored at any time.
+
+```sh
+.build/debug/Halcyon --export-loop ~/koi.mov --wallpaper koi-pond --seconds 30
+.build/debug/Halcyon --lockscreen status
+.build/debug/Halcyon --lockscreen install ~/koi.mov      # then pick that Aerial in System Settings
+.build/debug/Halcyon --lockscreen restore                # put Apple's video back
+```
+
 ## License
 
 MIT
