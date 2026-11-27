@@ -90,6 +90,13 @@ addEventListener('halcyon:settings', e => apply(e.detail));                  // 
 `requestAnimationFrame` is capped at the power governor's fps and parked when the desktop is hidden,
 so also draw on `resize`. Network access is blocked, storage isn't persisted, and only files inside the pack load.
 
+## Screen saver
+
+```sh
+scripts/make-saver.sh            # builds build/Halcyon.saver
+open build/Halcyon.saver         # macOS offers to install it; pick the wallpaper under Options…
+```
+
 ## Lock screen (works, experimental)
 
 macOS only plays Apple Aerials on the lock screen, so Halcyon records your wallpaper to a

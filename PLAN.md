@@ -197,7 +197,8 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [ ] Confirm after the next restart that the lock screen still shows the koi loop
   - [x] Menu › Lock Screen: status, “Use <wallpaper> on Lock Screen…” (confirm → child-process export with live % → install → offer to open Wallpaper Settings; video packs install directly), “Restore Apple Aerial”, “Open Wallpaper Settings”
   - [ ] User to try the menu flow end-to-end (menus can't be clicked from the CLI session)
-  - [ ] Fallback route 1 (static still) and route 3 (`.saver`) if the Aerial route fails
+  - [x] Route 3: **Halcyon.saver** (`scripts/make-saver.sh`): ScreenSaverView hosting any shader/scene pack, Options sheet to choose it (ScreenSaverDefaults), automatic gentle ripples every 5–9 s, 1 px/pt rendering, driven by animateOneFrame at 30 fps. Verified by loading the bundle like the screen-saver host (principal class, Koi Pond renders). Not installed: double-click to install
+  - [ ] Route 1 (static still as desktop picture): not needed while the Aerial route works
 - **Phase 4: More runtimes and wallpapers** ⏳
   - [x] `setFrameBudget(_:)` hook so non-Metal runtimes obey the governor
   - [x] `VideoRuntime`: muted AVPlayerLooper, aspect-fill, never blocks display sleep, stops at 0 fps, still via AVAssetImageGenerator (tested with a generated clip, no binary fixtures)
