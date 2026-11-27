@@ -42,17 +42,20 @@ public struct WallpaperManifest: Codable, Sendable, Equatable {
     public var interactive: [String]
     /// Frame rate on an idle desktop while plugged in.
     public var defaultFps: Int
+    /// Drawable pixels per point (1 = non-Retina density). Soft scenes look identical at 1 and cost
+    /// ~4x less GPU than 2; sharp line art can ask for 2.
+    public var renderScale: Double
     public var settings: [SettingSpec]
 
     public init(id: String, name: String, version: String = "1.0.0", author: String? = nil,
                 type: WallpaperType, entry: String, interactive: [String] = [],
-                defaultFps: Int = 30, settings: [SettingSpec] = []) {
+                defaultFps: Int = 30, renderScale: Double = 1, settings: [SettingSpec] = []) {
         self.id = id; self.name = name; self.version = version; self.author = author
         self.type = type; self.entry = entry; self.interactive = interactive
-        self.defaultFps = defaultFps; self.settings = settings
+        self.defaultFps = defaultFps; self.renderScale = renderScale; self.settings = settings
     }
 
-    enum CodingKeys: String, CodingKey { case id, name, version, author, type, entry, interactive, defaultFps, settings }
+    enum CodingKeys: String, CodingKey { case id, name, version, author, type, entry, interactive, defaultFps, renderScale, settings }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -64,6 +67,7 @@ public struct WallpaperManifest: Codable, Sendable, Equatable {
         entry = try c.decode(String.self, forKey: .entry)
         interactive = try c.decodeIfPresent([String].self, forKey: .interactive) ?? []
         defaultFps = min(max(try c.decodeIfPresent(Int.self, forKey: .defaultFps) ?? 30, 1), 120)
+        renderScale = min(max(try c.decodeIfPresent(Double.self, forKey: .renderScale) ?? 1, 0.5), 2)
         settings = try c.decodeIfPresent([SettingSpec].self, forKey: .settings) ?? []
     }
 

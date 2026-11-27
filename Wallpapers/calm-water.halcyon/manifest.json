@@ -6,7 +6,8 @@
   "type": "shader",
   "entry": "water.metal",
   "interactive": ["click"],
-  "defaultFps": 30,
+  "defaultFps": 24,
+  "renderScale": 0.75,
   "settings": [
     { "key": "speed",   "label": "Speed",          "kind": "slider", "default": 0.6, "min": 0.1, "max": 2.0 },
     { "key": "scale",   "label": "Caustic size",   "kind": "slider", "default": 1.0, "min": 0.5, "max": 2.5 },

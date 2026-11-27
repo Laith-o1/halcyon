@@ -9,7 +9,7 @@ public final class DesktopWindow: NSWindow {
     public let screenID: CGDirectDisplayID
     private var hasDrawn = false
 
-    public init(screen: NSScreen, device: MTLDevice) {
+    public init(screen: NSScreen, device: MTLDevice, renderScale: Double = 1) {
         screenID = screen.displayID
         metalView = MTKView(frame: NSRect(origin: .zero, size: screen.frame.size), device: device)
         super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -26,8 +26,12 @@ public final class DesktopWindow: NSWindow {
         metalView.enableSetNeedsDisplay = false
         metalView.isPaused = true
         metalView.framebufferOnly = true
-        // Render at a modest scale: wallpapers are soft, and fewer pixels = less energy.
-        metalView.autoResizeDrawable = true
+        // Render at the pack's density (default 1 px/pt): fewer pixels = less energy; the
+        // compositor scales the drawable up to the display.
+        let scale = min(renderScale, Double(screen.backingScaleFactor))
+        metalView.autoResizeDrawable = false
+        metalView.drawableSize = CGSize(width: screen.frame.width * scale, height: screen.frame.height * scale)
+        metalView.layer?.magnificationFilter = .linear
         contentView = metalView
         setFrame(screen.frame, display: false)
     }

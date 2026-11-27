@@ -8,6 +8,8 @@ public final class WallpaperEngine {
     public let registry: WallpaperRegistry
     public var policy = PowerPolicy() { didSet { updateFps() } }
     public var userPaused = false { didSet { updateFps() } }
+    /// Benchmarks only: render as if the desktop were visible and the Mac plugged in.
+    public var forceVisible = false { didSet { updateFps() } }
     public private(set) var currentPack: WallpaperPack?
     public private(set) var lastError: String?
     /// Last fps applied per display, for the status menu and tests.
@@ -79,7 +81,7 @@ public final class WallpaperEngine {
         lastError = nil
         guard let pack = currentPack else { onStatusChange?(); return }
         for screen in NSScreen.screens {
-            let window = DesktopWindow(screen: screen, device: device)
+            let window = DesktopWindow(screen: screen, device: device, renderScale: pack.manifest.renderScale)
             do {
                 let runtime = try RuntimeFactory.shared.makeRuntime(for: pack, device: device)
                 try runtime.attach(to: window.metalView)
@@ -121,7 +123,8 @@ public final class WallpaperEngine {
         s.secondsSinceInteraction = lastInteraction.map { ProcessInfo.processInfo.systemUptime - $0 }
         let base = currentPack?.manifest.defaultFps ?? 30
         for (id, window) in windows {
-            s.wallpaperVisible = window.isVisibleOnScreen
+            s.wallpaperVisible = forceVisible || window.isVisibleOnScreen
+            if forceVisible { s.onBattery = false; s.lowPowerMode = false; s.screenLocked = false; s.displayAsleep = false }
             let fps = policy.targetFps(for: s, manifestDefault: base)
             if appliedFps[id] != fps {
                 if Self.debug { NSLog("Halcyon: display %u -> %d fps (visible=%d battery=%d lpm=%d locked=%d)", id, fps,

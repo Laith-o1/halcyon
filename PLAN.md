@@ -174,7 +174,18 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [x] `--snapshot` dev mode + render test; README images rendered by the engine itself
   - [ ] Watch it live on an uncovered desktop and tune the feel (speeds, ripple size)
   - [ ] Optional props: small pufferfish/turtle, falling petals
-  - [ ] Energy measurement while visible (Phase 1 carry-over)
+  - [x] Energy measurement (`scripts/bench.sh`, `--bench N` forces visible rendering). M-series, 30 fps unless noted, idle GPU baseline 3%:
+
+    | Wallpaper | CPU (1 core) | GPU before (2 px/pt) | GPU after |
+    |---|---|---|---|
+    | Calm Water | 2.3% | ~30% | **~9%** (0.75 px/pt, 24 fps) |
+    | Koi Pond | 2.7% | ~30% | **~14%** (1 px/pt) |
+    | Galaxy | 2.7% | ~13% | **~9%** |
+    | Fireflies (web) | 0.7%* | n/a | ~3%* |
+
+    \*the web page runs in WebKit's own process (not counted) and may be throttled while covered; measure on a visible desktop.
+    All of these drop to **0** when covered, locked, asleep or (by default) on battery.
+  - [ ] Further GPU cut for the koi water: cheaper caustic (one Voronoi layer + texture lookups, or render caustics into a small texture at 15 Hz and composite)
 - **Phase 3: Lock screen** ⏳ (user approved 2026-11-27)
   - [x] `renderFrame(size:time:dt:)` on every runtime + deterministic `sceneSeed`
   - [x] `LoopExporter`: any wallpaper → seamless HEVC loop (A/B crossfade with two identically-seeded runtimes, O(1) memory). 4K/30 s koi loop: 45 s to render, ~50 MB
@@ -202,7 +213,8 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [ ] Per-display / per-Space wallpaper choice
   - [ ] Developer ID signing + notarized DMG (needs the user's Apple Developer account)
   - [ ] Sparkle updates
-  - [ ] Pack-author docs (`docs/packs.md`)
+  - [x] Pack-author docs (`docs/packs.md`)
+  - [x] `renderScale` manifest key (default 1 px/pt): ~2–3x less GPU with no visible change for soft scenes
 
 Wallpaper ideas backlog: koi pond 🐟, rain on glass, aquarium (3D), starfield/galaxy, lava lamp metaballs, pixel city day and night, terminal/ASCII rain, particle field that follows the cursor, real-time weather sky.
 

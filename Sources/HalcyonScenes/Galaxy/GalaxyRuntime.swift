@@ -14,7 +14,7 @@ public final class GalaxyRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
 
     public static let manifest = WallpaperManifest(
         id: "galaxy", name: "Galaxy (3D)", version: "1.0.0", author: "Halcyon",
-        type: .scene, entry: sceneID, interactive: ["click", "hover"], defaultFps: 30,
+        type: .scene, entry: sceneID, interactive: ["click", "hover"], defaultFps: 30, renderScale: 1,
         settings: [
             SettingSpec(key: "stars", label: "Stars", kind: .slider, defaultValue: 16000, min: 4000, max: 30000),
             SettingSpec(key: "arms", label: "Spiral arms", kind: .slider, defaultValue: 3, min: 2, max: 6),

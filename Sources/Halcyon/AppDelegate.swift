@@ -70,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             select(pack)
         }
         if args.contains("--gallery") { openGallery() }
+        if let secs = LockScreenCommands.arg(args, "--bench").flatMap(Double.init) { Bench.run(engine: engine, seconds: secs) }
     }
 
     func applicationWillTerminate(_ notification: Notification) { engine?.stop() }

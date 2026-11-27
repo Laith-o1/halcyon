@@ -58,7 +58,7 @@ float4 wallpaper(float2 uv, constant HalcyonUniforms& u) {
 }
 ```
 
-Uniforms: `time`, `resolution`, `mouse` (0…1, top-left origin), `clicks[8]` (xy, click time), `clickCount`, and `param(u, i)`.
+Full guide: [docs/packs.md](docs/packs.md). Uniforms: `time`, `resolution`, `mouse` (0…1, top-left origin), `clicks[8]` (xy, click time), `clickCount`, and `param(u, i)`.
 Drop the folder into `~/Library/Application Support/Halcyon/Wallpapers/` and choose **Reload Wallpapers**.
 
 ### Video wallpapers

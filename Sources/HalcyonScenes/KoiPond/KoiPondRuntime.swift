@@ -103,7 +103,12 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         view.delegate = self
         let size = view.drawableSize
         if size.width > 0, size.height > 0 { sim.setAspect(Float(size.width / size.height)) }
-        backingScale = Float(view.window?.backingScaleFactor ?? 2)
+        backingScale = Self.pixelsPerPoint(view)
+    }
+
+    /// Drawable pixels per point (honours the engine's render scale, not just the display's).
+    static func pixelsPerPoint(_ view: MTKView) -> Float {
+        view.bounds.height > 0 ? Float(view.drawableSize.height / view.bounds.height) : 1
     }
 
     public func detach() {}
@@ -172,7 +177,7 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
 
     public func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
         if size.width > 0, size.height > 0 { sim.setAspect(Float(size.width / size.height)) }
-        backingScale = Float(view.window?.backingScaleFactor ?? 2)
+        backingScale = Self.pixelsPerPoint(view)
     }
 
     public func draw(in view: MTKView) {
