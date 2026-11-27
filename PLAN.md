@@ -191,7 +191,7 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [x] `VideoRuntime`: muted AVPlayerLooper, aspect-fill, never blocks display sleep, stops at 0 fps, still via AVAssetImageGenerator (tested with a generated clip, no binary fixtures)
   - [x] `WebRuntime`: WKWebView pack, JS bridge (`halcyon:click/move/settings` events, `halcyon.fps/paused/settings`), rAF throttled + parked at 0 fps, media suspended, non-persistent storage, network blocked (content rule list, tested), navigation limited to the pack folder
   - [x] Example web pack `Wallpapers/fireflies.halcyon` (canvas, swarms to clicks)
-  - [ ] A real 3D scene (raw Metal; e.g. aquarium or starfield) to prove 3D packs
+  - [x] Real 3D scene: **Galaxy** (built-in): 16k stars in a static GPU buffer, perspective camera orbiting + cursor parallax, density-wave spiral rotation in the vertex shader, click → ray/plane hit → shockwave through the disc; additive point sprites, ~100 B uniforms per frame (tested)
   - [ ] Gallery window with previews (renderStill thumbnails)
   - [ ] Pack import: drag a `.halcyon` folder onto the menu/gallery
 - **Phase 5: Polish.** App bundle + Info.plist, per-Space wallpapers, launch at login, signed and notarized DMG, Sparkle updates, docs for pack authors.

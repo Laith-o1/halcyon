@@ -8,5 +8,6 @@ import HalcyonScenes
 enum BuiltInWallpapers {
     static func register(in registry: WallpaperRegistry) {
         KoiPondRuntime.register(in: registry)
+        GalaxyRuntime.register(in: registry)
     }
 }

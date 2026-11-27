@@ -7,9 +7,11 @@ pause or slow down on battery.
 
 > Status: early development. See [PLAN.md](PLAN.md) for the roadmap.
 
-| Koi Pond (built-in scene) | Calm Water (shader pack) | Fireflies (web pack) |
-|---|---|---|
-| ![Koi Pond](docs/images/koi-pond.jpg) | ![Calm Water](docs/images/calm-water.jpg) | ![Fireflies](docs/images/fireflies.jpg) |
+| Koi Pond (built-in scene) | Galaxy (built-in 3D scene) |
+|---|---|
+| ![Koi Pond](docs/images/koi-pond.jpg) | ![Galaxy](docs/images/galaxy.jpg) |
+| **Calm Water** (shader pack) | **Fireflies** (web pack) |
+| ![Calm Water](docs/images/calm-water.jpg) | ![Fireflies](docs/images/fireflies.jpg) |
 
 Click empty desktop and the koi swim over and circle the ripple, then scatter.
 
