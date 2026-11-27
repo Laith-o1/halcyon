@@ -13,7 +13,7 @@ Legend: **[O]** = observed directly, **[I]** = inference, **[?]** = unknown / to
 
 - **[O]** macOS renders wallpapers through ExtensionKit appexes in `/System/Library/ExtensionKit/Extensions/Wallpaper*.appex` (Aerials, Image, Dynamic, Gradient, Sonoma, Sequoia, …). All of them use the extension point `com.apple.wallpaper`.
 - **[O]** `/System/Library/ExtensionKit/ExtensionPoints/com.apple.wallpaper.appexpt` requires the extension to hold the entitlement `com.apple.private.wallpaper.extension`, and the host to hold `com.apple.private.wallpaper.extension-host`.
-- **[I]** `com.apple.private.*` entitlements are restricted to Apple-signed code, so a Tidepool wallpaper extension can't load. It would only work with SIP or AMFI disabled, which we won't do.
+- **[I]** `com.apple.private.*` entitlements are restricted to Apple-signed code, so a Halcyon wallpaper extension can't load. It would only work with SIP or AMFI disabled, which we won't do.
 
 ## 2. Aerial pipeline (the viable route)
 
@@ -35,7 +35,7 @@ The Aerials extension is `WallpaperAerialsExtension.appex` (sha256 `26619b39…2
 | `/Library/Application Support/com.apple.idleassetsd/Customer/{entries.json,4KSDR240FPS/,…}` + `Aerial.sqlite` | root:admin 755 | system-wide copy used by idleassetsd (screensaver/login window) **[O]**. On this Mac its video folders are empty. |
 | `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist` | user | the current wallpaper choice per display/Space: `Provider` + opaque `Configuration` data + `Files` **[O]** |
 
-**[I]** The extension's sandbox exceptions (read-write access to `/Library/Application Support/com.apple.idleassetsd/` and `~/Library/Application Support/com.apple.wallpaper/`) suggest that **the lock screen and desktop Aerials read videos from the user store**, which **Tidepool can write to without admin rights**. **[?]** Whether the lock screen (loginwindow) reads the user store or the idleassetsd copy. Test this.
+**[I]** The extension's sandbox exceptions (read-write access to `/Library/Application Support/com.apple.idleassetsd/` and `~/Library/Application Support/com.apple.wallpaper/`) suggest that **the lock screen and desktop Aerials read videos from the user store**, which **Halcyon can write to without admin rights**. **[?]** Whether the lock screen (loginwindow) reads the user store or the idleassetsd copy. Test this.
 
 ### 2.3 Entry schema (`entries.json` → `assets[]`)
 ```json
@@ -50,12 +50,12 @@ The top level is `{version: 1, localizationVersion, assets[137], initialAssetCou
 - `hvc1` (HEVC), **3840×2160**, nominal **240 fps** (HEVC temporal-scalable "240p" stream; the name contains `rate12000_240p`), **10-bit**, Rec.709 SDR, about 12.4 Mbit/s, **300 s**, no audio.
 - **[?]** Whether a plain 30/60 fps HEVC 1080p/4K file plays correctly. It probably does, because AVFoundation is the player, but test it.
 
-## 3. Candidate approaches for Tidepool, safest first
+## 3. Candidate approaches for Halcyon, safest first
 
 | # | Approach | Admin? | Survives manifest refresh? | Status |
 |---|---|---|---|---|
 | A | **Swap video**: replace `videos/<id>.mov` of an Aerial the user has selected with our rendered HEVC loop (same UUID) | no | probably, unless ETag or redownload logic replaces it **[?]** | test first |
-| B | **Add entry**: append our own asset (new UUID, custom category "Tidepool") to the user `entries.json`, put the video in `videos/`, and select it in System Settings | no | **no**: the refresh rewrites `entries.json`, so Tidepool must re-apply it (watch the file with FSEvents) | test |
+| B | **Add entry**: append our own asset (new UUID, custom category "Halcyon") to the user `entries.json`, put the video in `videos/`, and select it in System Settings | no | **no**: the refresh rewrites `entries.json`, so Halcyon must re-apply it (watch the file with FSEvents) | test |
 | C | **Manifest override**: `AerialManifestURLOverride` → our own tar (Apple entries + ours) | no **[?]** | yes, if honored | needs decompilation |
 | D | **Static fallback**: desktop picture = `renderStill()` | no | yes | known to work |
 

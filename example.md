@@ -19,7 +19,7 @@ Frames: `docs/example-frames/` (kept local only, gitignored: third-party content
 | Desktop integration | Sits under the menu bar and Dock, like a normal wallpaper; every app keeps working on top of it |
 | Display | MacBook Air built-in display, full screen |
 
-## Our version (first wallpaper for Tidepool)
+## Our version (first wallpaper for Halcyon)
 
 We build it with our own pixel art (we don't copy their assets):
 

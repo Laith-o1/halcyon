@@ -1,4 +1,4 @@
-# Tidepool: project plan (living memory)
+# Halcyon: project plan (living memory)
 
 > Open-source, battery-first live wallpaper engine for macOS (Apple Silicon).
 > Interactive 2D/3D wallpapers, shaders, video and web; a plugin format so we can keep adding wallpapers; lock-screen support.
@@ -36,7 +36,7 @@ What we'll borrow from each:
 | [open-wallpaper-engine-mac](https://github.com/deepratna-awale/open-wallpaper-engine-mac) (GPL-3, beta) | Plays Wallpaper Engine scenes on Mac | Possibly WE `scene.pkg` import later |
 | [Wallnetic](https://github.com/fatihkan/wallnetic) (MIT) | Polished SwiftUI + Metal video wallpaper app | Video path, Liquid Glass UI patterns |
 
-License note: we can copy code only from MIT projects (with attribution). GPL projects (ooid, open-wallpaper-engine-mac) are for **ideas only**, unless we decide to make Tidepool GPL too. **Decision: Tidepool is MIT**, so we clean-room anything GPL.
+License note: we can copy code only from MIT projects (with attribution). GPL projects (ooid, open-wallpaper-engine-mac) are for **ideas only**, unless we decide to make Halcyon GPL too. **Decision: Halcyon is MIT**, so we clean-room anything GPL.
 
 ---
 
@@ -59,7 +59,7 @@ Alternatives we rejected:
 ## 4. Architecture
 
 ```
-Tidepool.app (menu bar, LSUIElement)
+Halcyon.app (menu bar, LSUIElement)
 ├── Core
 │   ├── DisplayManager       one wallpaper window per NSScreen (desktop level, ignores mouse, all Spaces)
 │   ├── PowerGovernor        battery/LPM/thermal/occlusion/fullscreen/lock/sleep → target fps (0…60)
@@ -70,7 +70,7 @@ Tidepool.app (menu bar, LSUIElement)
 │   ├── ShaderRuntime        single/multipass .metal fragment shaders + uniforms (time, mouse, clicks[], resolution)
 │   ├── SceneRuntime         native Swift scenes (SpriteKit / Metal / RealityKit) shipped as code: koi pond lives here
 │   ├── VideoRuntime         AVPlayerLayer, HEVC hardware decode, seamless loop
-│   └── WebRuntime           single WKWebView, injected `tidepool` JS bridge for input + fps cap
+│   └── WebRuntime           single WKWebView, injected `halcyon` JS bridge for input + fps cap
 ├── LockScreen
 │   ├── Snapshotter          renders the current wallpaper to a still image / looping HEVC
 │   └── Installer            pushes it to the lock screen (see §6)
@@ -78,10 +78,10 @@ Tidepool.app (menu bar, LSUIElement)
 └── UI (SwiftUI)             gallery, per-display picker, per-wallpaper settings, power rules
 ```
 
-### Plugin / wallpaper pack format (`*.tidepool` folder)
+### Plugin / wallpaper pack format (`*.halcyon` folder)
 
 ```
-koi-pond.tidepool/
+koi-pond.halcyon/
 ├── manifest.json     id, name, version, author, type (shader|scene|video|web), entry,
 │                     interactive: [click, hover], supports3D, defaultFps, settings schema, lockScreen: {mode}
 ├── preview.heic      gallery thumbnail
@@ -89,7 +89,7 @@ koi-pond.tidepool/
 └── assets/           sprites, textures, sounds
 ```
 
-- Shader, video and web packs are **data only**. Users can drop them into `~/Library/Application Support/Tidepool/Wallpapers/`.
+- Shader, video and web packs are **data only**. Users can drop them into `~/Library/Application Support/Halcyon/Wallpapers/`.
 - Scene packs are native code built into the app (or loadable bundles later). Built-in wallpapers like the koi pond go here.
 - Each pack declares a **settings schema** (sliders, colors, toggles), and the UI generates the settings screen from it automatically. Example: koi count, water color, ripple strength.
 
@@ -153,7 +153,7 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
 - **Phase 1: Engine skeleton.** Xcode project (SwiftPM modules), menu-bar app, a desktop-level window per display, PowerGovernor, InputBridge, ShaderRuntime with one demo shader. Measure energy use.
 - **Phase 2: Koi Pond (SceneRuntime).** Caustic water shader, original pixel-art koi, steering, click ripples, lily pads. Settings schema → auto UI.
 - **Phase 3: Lock screen.** Static snapshot (route 1) → RE findings → animated aerial (route 2) → `.saver` (route 3).
-- **Phase 4: More runtimes and wallpapers.** Video, Web (JS bridge), a 3D scene (RealityKit or raw Metal), gallery UI, pack import (drag a `.tidepool` folder in).
+- **Phase 4: More runtimes and wallpapers.** Video, Web (JS bridge), a 3D scene (RealityKit or raw Metal), gallery UI, pack import (drag a `.halcyon` folder in).
 - **Phase 5: Polish.** Per-Space wallpapers, launch at login, signed and notarized DMG, Sparkle updates, docs for pack authors.
 
 Wallpaper ideas backlog: koi pond 🐟, rain on glass, aquarium (3D), starfield/galaxy, lava lamp metaballs, pixel city day and night, terminal/ASCII rain, particle field that follows the cursor, real-time weather sky.
