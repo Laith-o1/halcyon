@@ -43,6 +43,7 @@ public final class HalcyonSaverView: ScreenSaverView {
         }
         KoiPondRuntime.register(in: registry)
         GalaxyRuntime.register(in: registry)
+        AquariumRuntime.register(in: registry)
         registry.reload()
     }
 

@@ -10,7 +10,7 @@ public enum OffscreenRenderer {
     /// GPU execution time of the most recent render, in seconds (from Metal timestamps).
     nonisolated(unsafe) public static var lastGPUTime: CFTimeInterval = 0
 
-    public static func render(device: MTLDevice, queue: MTLCommandQueue, size: CGSize,
+    public static func render(device: MTLDevice, queue: MTLCommandQueue, size: CGSize, depth: Bool = false,
                               encode: (MTLRenderCommandEncoder) -> Void) throws -> CGImage {
         let w = max(1, Int(size.width)), h = max(1, Int(size.height))
         let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
@@ -22,6 +22,15 @@ public enum OffscreenRenderer {
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         pass.colorAttachments[0].storeAction = .store
+        if depth {
+            let dd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: w, height: h, mipmapped: false)
+            dd.usage = .renderTarget
+            dd.storageMode = .private
+            pass.depthAttachment.texture = device.makeTexture(descriptor: dd)
+            pass.depthAttachment.loadAction = .clear
+            pass.depthAttachment.clearDepth = 1
+            pass.depthAttachment.storeAction = .dontCare
+        }
         guard let cmd = queue.makeCommandBuffer(), let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
             throw PackError.invalid("offscreen encoder")
         }

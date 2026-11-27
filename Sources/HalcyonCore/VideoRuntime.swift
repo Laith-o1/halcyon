@@ -55,7 +55,7 @@ public final class VideoRuntime: WallpaperRuntime {
         let gen = AVAssetImageGenerator(asset: asset)
         gen.appliesPreferredTrackTransform = true
         gen.maximumSize = size
-        let duration = CMTimeGetSeconds(asset.duration)
+        let duration = AssetInfo.load(url).duration
         let t = duration > 0 ? time.truncatingRemainder(dividingBy: duration) : 0
         return try gen.copyCGImage(at: CMTime(seconds: t, preferredTimescale: 600), actualTime: nil)
     }

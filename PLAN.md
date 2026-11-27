@@ -236,6 +236,9 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [x] Shader contract: `u.env` (x = local time of day 0…1, y = day of year); `--tod` override for stills
   - [x] **Pixel City** shader pack: skyline follows the real time of day (dawn/day/dusk/night, sun & moon arcs, stars, puffy clouds, lit windows at night, sky-reflecting glass by day), traffic lights on the street, click = firework; 15 fps
 
+  - [x] **Aquarium (3D)** built-in scene: generated low-poly fish mesh (loft + fins), instanced with per-species colour/pattern, swim wave in the vertex shader, depth buffer, lighting + distance fog; sand floor with caustics and round pebbles, light shafts, rooted swaying kelp, bubble streams; click drops food (ray → plane), fish chase and eat it; cursor parallax. 0.91 ms/frame (2.7% GPU busy). Also in the screen saver
+  - [x] Offscreen renderer supports a depth buffer; AVFoundation calls moved to async `load` (release build has 0 warnings)
+
 Wallpaper ideas backlog: koi pond 🐟, rain on glass, aquarium (3D), starfield/galaxy, lava lamp metaballs, pixel city day and night, terminal/ASCII rain, particle field that follows the cursor, real-time weather sky.
 
 ---

@@ -121,8 +121,8 @@ public struct LockScreenAerial {
 
     /// A playable movie with a video track and a real duration (not a half-written download).
     static func isCompleteVideo(_ url: URL) -> Bool {
-        let asset = AVURLAsset(url: url)
-        return asset.isPlayable && !asset.tracks(withMediaType: .video).isEmpty && CMTimeGetSeconds(asset.duration) > 0.5
+        let info = AssetInfo.load(url)
+        return info.playable && info.hasVideo && info.duration > 0.5
     }
 
     public func restoreAll() throws -> [String] {

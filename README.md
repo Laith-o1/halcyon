@@ -12,6 +12,8 @@ pause or slow down on battery.
 | Koi Pond (built-in scene) | Galaxy (built-in 3D scene) |
 |---|---|
 | ![Koi Pond](docs/images/koi-pond.jpg) | ![Galaxy](docs/images/galaxy.jpg) |
+| **Aquarium** (built-in 3D scene) | |
+| ![Aquarium](docs/images/aquarium.jpg) | |
 | **Calm Water** (shader pack) | **Fireflies** (web pack) |
 | ![Calm Water](docs/images/calm-water.jpg) | ![Fireflies](docs/images/fireflies.jpg) |
 | **Rain on Glass** | **Lava Lamp** · **Terminal Rain** |
