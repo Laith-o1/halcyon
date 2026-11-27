@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         static let wallpaper = "selectedWallpaper"
         static let batteryMode = "batteryMode"
         static let settings = "wallpaperSettings"
+        static let displays = "displayAssignments"
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -53,6 +54,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let data = defaults.data(forKey: Key.settings),
            let saved = try? JSONDecoder().decode([String: [String: Double]].self, from: data) {
             engine.loadSettings(saved)
+        }
+        if let data = defaults.data(forKey: Key.displays),
+           var saved = try? JSONDecoder().decode(DisplayAssignments.self, from: data) {
+            saved.prune(validIDs: Set(registry.packs.map(\.id)))
+            engine.assignments = saved
         }
         engine.onStatusChange = { [weak self] in self?.refreshIcon() }
         lockScreen.onChange = { [weak self] in self?.statusItem?.menu?.update() }
@@ -105,6 +111,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let err = engine.lastError {
             let e = NSMenuItem(title: "⚠︎ \(err)", action: nil, keyEquivalent: ""); e.isEnabled = false
             menu.addItem(e)
+        }
+
+        if NSScreen.screens.count > 1 {
+            let displays = NSMenuItem(title: "Displays", action: nil, keyEquivalent: "")
+            let dm = NSMenu()
+            for screen in NSScreen.screens {
+                guard let uuid = screen.displayUUID else { continue }
+                let item = NSMenuItem(title: screen.localizedName, action: nil, keyEquivalent: "")
+                let sub = NSMenu()
+                let override = engine.assignments.overrides[uuid]
+                let same = NSMenuItem(title: "Same as Main Choice", action: #selector(pickDisplayWallpaper(_:)), keyEquivalent: "")
+                same.representedObject = [uuid, ""]
+                same.state = override == nil ? .on : .off
+                same.target = self
+                sub.addItem(same)
+                sub.addItem(.separator())
+                for pack in registry.packs {
+                    let i = NSMenuItem(title: pack.manifest.name, action: #selector(pickDisplayWallpaper(_:)), keyEquivalent: "")
+                    i.representedObject = [uuid, pack.id]
+                    i.state = override == pack.id ? .on : .off
+                    i.target = self
+                    sub.addItem(i)
+                }
+                item.submenu = sub
+                dm.addItem(item)
+            }
+            displays.submenu = dm
+            menu.addItem(.separator())
+            menu.addItem(displays)
         }
 
         if let pack = engine.currentPack, !pack.manifest.settings.isEmpty {
@@ -205,6 +240,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func togglePause() { engine.userPaused.toggle() }
+
+    @objc private func pickDisplayWallpaper(_ sender: NSMenuItem) {
+        guard let pair = sender.representedObject as? [String], pair.count == 2 else { return }
+        engine.assignments.set(pair[1].isEmpty ? nil : pair[1], forDisplay: pair[0])
+        if let data = try? JSONEncoder().encode(engine.assignments) { defaults.set(data, forKey: Key.displays) }
+    }
 
     @objc private func toggleLoginItem() {
         do { try LoginItem.setEnabled(!LoginItem.isEnabled) }

@@ -18,6 +18,9 @@ public final class WallpaperEngine {
 
     private var windows: [CGDirectDisplayID: DesktopWindow] = [:]
     private var runtimes: [CGDirectDisplayID: WallpaperRuntime] = [:]
+    private var windowPacks: [CGDirectDisplayID: WallpaperPack] = [:]
+    /// Per-display overrides; displays without one show `currentPack`.
+    public var assignments = DisplayAssignments() { didSet { if oldValue != assignments { rebuildWindows() } } }
     private var occlusionTokens: [NSObjectProtocol] = []
     private var screenToken: NSObjectProtocol?
     private let power = PowerMonitor()
@@ -43,14 +46,21 @@ public final class WallpaperEngine {
 
     public func show(_ pack: WallpaperPack) {
         currentPack = pack
-        input.trackHover = pack.manifest.interactive.contains("hover")
         rebuildWindows()
+    }
+
+    /// The pack a given display is showing (its override, else the main choice).
+    public func pack(on screen: NSScreen) -> WallpaperPack? {
+        let id = assignments.packID(forDisplay: screen.displayUUID, default: currentPack?.id)
+        return id.flatMap(registry.pack(id:)) ?? currentPack
     }
 
     public func setSetting(_ key: String, _ value: Double) {
         guard let pack = currentPack else { return }
         settings[pack.id, default: [:]][key] = value
-        runtimes.values.forEach { $0.apply(settings: settings[pack.id] ?? [:]) }
+        for (id, runtime) in runtimes where windowPacks[id]?.id == pack.id {
+            runtime.apply(settings: settings[pack.id] ?? [:])
+        }
     }
 
     public func settingsValues(for pack: WallpaperPack) -> [String: Double] { settings[pack.id] ?? [:] }
@@ -71,6 +81,7 @@ public final class WallpaperEngine {
         occlusionTokens.removeAll()
         runtimes.values.forEach { $0.detach() }
         runtimes.removeAll()
+        windowPacks.removeAll()
         windows.values.forEach { $0.setFps(0); $0.orderOut(nil); $0.close() }
         windows.removeAll()
         appliedFps.removeAll()
@@ -79,14 +90,18 @@ public final class WallpaperEngine {
     private func rebuildWindows() {
         tearDown()
         lastError = nil
-        guard let pack = currentPack else { onStatusChange?(); return }
+        guard currentPack != nil else { onStatusChange?(); return }
+        var hover = false
         for screen in NSScreen.screens {
+            guard let pack = pack(on: screen) else { continue }
+            hover = hover || pack.manifest.interactive.contains("hover")
             let window = DesktopWindow(screen: screen, device: device, renderScale: pack.manifest.renderScale)
             do {
                 let runtime = try RuntimeFactory.shared.makeRuntime(for: pack, device: device)
                 try runtime.attach(to: window.metalView)
                 runtime.apply(settings: settings[pack.id] ?? [:])
                 runtimes[window.screenID] = runtime
+                windowPacks[window.screenID] = pack
             } catch {
                 lastError = "\(pack.manifest.name): \(error)"
                 NSLog("Halcyon: failed to start %@: %@", pack.id, "\(error)")
@@ -98,6 +113,7 @@ public final class WallpaperEngine {
                 forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
             ) { [weak self] _ in MainActor.assumeIsolated { self?.updateFps() } })
         }
+        input.trackHover = hover
         updateFps()
     }
 
@@ -121,8 +137,8 @@ public final class WallpaperEngine {
         var s = power.state
         s.userPaused = userPaused
         s.secondsSinceInteraction = lastInteraction.map { ProcessInfo.processInfo.systemUptime - $0 }
-        let base = currentPack?.manifest.defaultFps ?? 30
         for (id, window) in windows {
+            let base = windowPacks[id]?.manifest.defaultFps ?? 30
             s.wallpaperVisible = forceVisible || window.isVisibleOnScreen
             if forceVisible { s.onBattery = false; s.lowPowerMode = false; s.screenLocked = false; s.displayAsleep = false }
             let fps = policy.targetFps(for: s, manifestDefault: base)

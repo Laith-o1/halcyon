@@ -33,3 +33,20 @@ final class RegistryTests: XCTestCase {
         XCTAssertThrowsError(try reg.importPack(from: root.appendingPathComponent("user")), "not a .halcyon folder")
     }
 }
+
+final class DisplayAssignmentsTests: XCTestCase {
+    func testOverridesFallbackAndPrune() throws {
+        var a = DisplayAssignments()
+        XCTAssertEqual(a.packID(forDisplay: "D1", default: "koi-pond"), "koi-pond")
+        a.set("galaxy", forDisplay: "D2")
+        XCTAssertEqual(a.packID(forDisplay: "D2", default: "koi-pond"), "galaxy")
+        XCTAssertEqual(a.packID(forDisplay: nil, default: "koi-pond"), "koi-pond")
+        a.set(nil, forDisplay: "D2")
+        XCTAssertEqual(a.packID(forDisplay: "D2", default: "koi-pond"), "koi-pond")
+        a.set("deleted-pack", forDisplay: "D3"); a.set("galaxy", forDisplay: "D4")
+        a.prune(validIDs: ["galaxy", "koi-pond"])
+        XCTAssertEqual(a.overrides, ["D4": "galaxy"])
+        let round = try JSONDecoder().decode(DisplayAssignments.self, from: JSONEncoder().encode(a))
+        XCTAssertEqual(round, a)
+    }
+}
