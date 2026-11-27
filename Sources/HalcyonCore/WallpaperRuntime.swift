@@ -60,7 +60,7 @@ public final class RuntimeFactory {
         case .video:
             return try VideoRuntime(pack: pack)
         case .web:
-            throw PackError.invalid("web wallpapers are not supported yet")
+            return try WebRuntime(pack: pack)
         }
     }
 }

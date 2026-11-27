@@ -1,0 +1,14 @@
+{
+  "id": "fireflies",
+  "name": "Fireflies",
+  "version": "1.0.0",
+  "author": "Halcyon",
+  "type": "web",
+  "entry": "index.html",
+  "interactive": ["click"],
+  "defaultFps": 30,
+  "settings": [
+    { "key": "count", "label": "Fireflies", "kind": "slider", "default": 90, "min": 20, "max": 250 },
+    { "key": "glow",  "label": "Glow",      "kind": "slider", "default": 1.0, "min": 0.3, "max": 2.0 }
+  ]
+}

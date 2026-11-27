@@ -4,7 +4,7 @@
 > Interactive 2D/3D wallpapers, shaders, video and web; a plugin format so we can keep adding wallpapers; lock-screen support.
 > **This file is the source of truth for what we're building. Update it as decisions change.**
 
-Status: **Phase 2 done (koi pond); next: Phase 4 runtimes, Phase 3 lock screen needs user OK** (created 2026-11-27)
+Status: **Koi pond done; lock screen works (Aerial route, user-confirmed); shader/scene/video/web runtimes done** (created 2026-11-27)
 
 ---
 
@@ -181,13 +181,15 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [x] `LockScreenAerial`: status / install / restore in the *user* Aerial store, original moved to `~/Library/Application Support/Halcyon/Backups/aerials` (unit-tested, byte-exact restore)
   - [x] CLI: `--export-loop`, `--lockscreen status|install|restore`
   - [x] Installed koi loop as "Tahoe Day" (original sha256 prefix `2cdb8d04ca6a7d3d` backed up)
-  - [ ] **User check:** select Tahoe Day in System Settings > Wallpaper, lock the screen; does it show the koi loop? Does it survive a reboot / manifest refresh?
+  - [x] **Confirmed by user (2026-11-27): the lock screen plays the Halcyon koi loop** after selecting Tahoe Day in System Settings
+  - [ ] Does it survive a reboot / the scheduled Aerial manifest refresh? (re-check after next restart)
   - [ ] Menu items: "Use on Lock Screen" / "Restore Apple Aerial"
   - [ ] Fallback route 1 (static still) and route 3 (`.saver`) if the Aerial route fails
 - **Phase 4: More runtimes and wallpapers** ⏳
   - [x] `setFrameBudget(_:)` hook so non-Metal runtimes obey the governor
   - [x] `VideoRuntime`: muted AVPlayerLooper, aspect-fill, never blocks display sleep, stops at 0 fps, still via AVAssetImageGenerator (tested with a generated clip, no binary fixtures)
-  - [ ] `WebRuntime`: WKWebView pack (`index.html`), JS bridge (`halcyon` clicks/settings), rAF throttled to the fps budget, non-persistent data store
+  - [x] `WebRuntime`: WKWebView pack, JS bridge (`halcyon:click/move/settings` events, `halcyon.fps/paused/settings`), rAF throttled + parked at 0 fps, media suspended, non-persistent storage, network blocked (content rule list, tested), navigation limited to the pack folder
+  - [x] Example web pack `Wallpapers/fireflies.halcyon` (canvas, swarms to clicks)
   - [ ] A real 3D scene (raw Metal; e.g. aquarium or starfield) to prove 3D packs
   - [ ] Gallery window with previews (renderStill thumbnails)
   - [ ] Pack import: drag a `.halcyon` folder onto the menu/gallery

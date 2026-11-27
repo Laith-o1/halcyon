@@ -7,9 +7,9 @@ pause or slow down on battery.
 
 > Status: early development. See [PLAN.md](PLAN.md) for the roadmap.
 
-| Koi Pond (built-in scene) | Calm Water (shader pack) |
-|---|---|
-| ![Koi Pond](docs/images/koi-pond.jpg) | ![Calm Water](docs/images/calm-water.jpg) |
+| Koi Pond (built-in scene) | Calm Water (shader pack) | Fireflies (web pack) |
+|---|---|---|
+| ![Koi Pond](docs/images/koi-pond.jpg) | ![Calm Water](docs/images/calm-water.jpg) | ![Fireflies](docs/images/fireflies.jpg) |
 
 Click empty desktop and the koi swim over and circle the ripple, then scatter.
 
@@ -61,7 +61,23 @@ Drop the folder into `~/Library/Application Support/Halcyon/Wallpapers/` and cho
 Use HEVC (`hvc1`) for hardware decoding. Video is muted, never keeps the display awake,
 and stops completely whenever the desktop is hidden (or on battery, by default).
 
-## Lock screen (experimental)
+### Web wallpapers
+
+```json
+{ "id": "my-page", "name": "My Page", "type": "web", "entry": "index.html", "interactive": ["click"] }
+```
+
+The page gets a `halcyon` object and window events:
+
+```js
+addEventListener('halcyon:click', e => console.log(e.detail.x, e.detail.y)); // 0…1, top-left origin
+addEventListener('halcyon:settings', e => apply(e.detail));                  // manifest settings
+```
+
+`requestAnimationFrame` is capped at the power governor's fps and parked when the desktop is hidden,
+so also draw on `resize`. Network access is blocked, storage isn't persisted, and only files inside the pack load.
+
+## Lock screen (works, experimental)
 
 macOS only plays Apple Aerials on the lock screen, so Halcyon records your wallpaper to a
 seamless HEVC loop and swaps it in as the video of an Aerial you already downloaded.

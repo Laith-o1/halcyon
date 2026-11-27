@@ -66,3 +66,12 @@ Always keep a backup of every file we touch and offer an "Undo all" that restore
 2. Find how a selected Aerial is encoded in `Index.plist` → `Configuration` (decode the bplist when an Aerial is selected).
 3. Experiment A on a disposable Aerial, with a backup: does the desktop **and** the lock screen show our loop? Is the file restored after a reboot or manifest refresh?
 4. Check `/usr/libexec/wallpaperexportd` and `WallpaperAgent.app` for a cache of rendered lock-screen frames (the lock screen may use an exported snapshot instead of live video).
+
+## 5. Result of experiment A (2026-11-27)
+
+- Swapped `videos/4C108785-….mov` (Tahoe Day, 4K 240 fps 10-bit HEVC, 467 MB) for a Halcyon export:
+  **HEVC `hvc1` 8-bit, 3840×2160, 30 fps, 30 s, ~50 MB, no audio**. The original was moved to Halcyon's backup folder.
+- The user selected Tahoe Day in System Settings > Wallpaper and locked the screen. **The lock screen played the koi loop.**
+- **[O]** So the lock screen reads the *user* store (`~/Library/Application Support/com.apple.wallpaper/aerials/videos/`).
+  It doesn't verify a hash, ETag or frame rate: a plain 30 fps 8-bit HEVC is accepted. No admin rights or process restart were needed.
+- **[?]** Still open: whether a reboot or the scheduled manifest refresh (`scheduledUpdateDate`) re-downloads and replaces the file (the `LastETag` xattr suggests a conditional re-download). Re-check after the next restart. If it is replaced, re-apply it on an FSEvents watch.
