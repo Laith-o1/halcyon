@@ -25,10 +25,25 @@ Click empty desktop and the koi swim over and circle the ripple, then scatter.
 
 ## Install
 
+**Recommended: build it on your Mac** (no Apple Developer ID needed, no security warnings):
+
 ```sh
-scripts/make-app.sh          # builds build/Halcyon.app (ad-hoc signed)
-open build/Halcyon.app       # menu bar → Start at Login to keep it running
+curl -fsSL https://raw.githubusercontent.com/Laith-o1/halcyon/main/scripts/install.sh | sh
+# add the screen saver too:  … | sh -s -- --with-saver
 ```
+
+This needs Xcode or the Command Line Tools (the script offers to install them). Halcyon is
+compiled locally and installed to `~/Applications`. macOS only quarantines *downloaded* apps,
+so there's nothing to approve. Run the same command again to update.
+
+**Or download the DMG** from [Releases](https://github.com/Laith-o1/halcyon/releases). It's ad-hoc
+signed but not notarized, so on first launch: macOS 15+ → System Settings › Privacy & Security ›
+**Open Anyway**; macOS 14 → right-click the app › **Open**; or run
+`xattr -dr com.apple.quarantine /Applications/Halcyon.app`.
+
+**Updates:** Halcyon checks GitHub Releases weekly (menu › Check for Updates…).
+**Uninstall:** `scripts/uninstall.sh` removes the app and screen saver and restores the Apple
+Aerial if Halcyon replaced it on the lock screen (`--keep-data` keeps your imported wallpapers).
 
 ## Run it from source
 

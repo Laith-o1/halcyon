@@ -50,3 +50,21 @@ final class DisplayAssignmentsTests: XCTestCase {
         XCTAssertEqual(round, a)
     }
 }
+
+final class UpdateCheckerTests: XCTestCase {
+    func testVersionComparison() {
+        XCTAssertTrue(UpdateChecker.isNewer("v0.2.0", than: "0.1.0"))
+        XCTAssertTrue(UpdateChecker.isNewer("1.2.10", than: "1.2.9"))
+        XCTAssertFalse(UpdateChecker.isNewer("v0.1.0", than: "0.1.0"))
+        XCTAssertFalse(UpdateChecker.isNewer("0.1", than: "0.1.0"))
+        XCTAssertFalse(UpdateChecker.isNewer("0.9.9", than: "1.0"))
+    }
+
+    func testParseSkipsDraftsAndPrereleases() {
+        let ok = #"{"tag_name":"v0.2.0","html_url":"https://github.com/x/y/releases/tag/v0.2.0","body":"notes"}"#
+        XCTAssertEqual(UpdateChecker.parse(Data(ok.utf8))?.version, "v0.2.0")
+        let pre = #"{"tag_name":"v0.3.0-beta","html_url":"https://x","prerelease":true}"#
+        XCTAssertNil(UpdateChecker.parse(Data(pre.utf8)))
+        XCTAssertNil(UpdateChecker.parse(Data("not json".utf8)))
+    }
+}

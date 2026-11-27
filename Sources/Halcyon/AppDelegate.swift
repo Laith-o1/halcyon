@@ -15,6 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         static let batteryMode = "batteryMode"
         static let settings = "wallpaperSettings"
         static let displays = "displayAssignments"
+        static let launchedBefore = "launchedBefore"
+        static let lastUpdateCheck = "lastUpdateCheck"
+        static let autoUpdateCheck = "autoUpdateCheck"
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -81,6 +84,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             select(pack)
         }
         if args.contains("--gallery") { openGallery() }
+
+        // First run: show what Halcyon is instead of a silent menu-bar icon.
+        if !defaults.bool(forKey: Key.launchedBefore), !args.contains("--bench") {
+            defaults.set(true, forKey: Key.launchedBefore)
+            openGallery()
+        }
+        // Weekly update check (only from the installed app, never during dev runs).
+        if Bundle.main.bundleURL.pathExtension == "app", defaults.object(forKey: Key.autoUpdateCheck) as? Bool ?? true {
+            let last = defaults.object(forKey: Key.lastUpdateCheck) as? Date ?? .distantPast
+            if Date().timeIntervalSince(last) > 7 * 86400 { checkForUpdates(userInitiated: false) }
+        }
         if let secs = LockScreenCommands.arg(args, "--bench").flatMap(Double.init) { Bench.run(engine: engine, seconds: secs) }
     }
 
@@ -212,6 +226,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let reload = NSMenuItem(title: "Reload Wallpapers", action: #selector(reloadPacks), keyEquivalent: "r")
         reload.target = self
         menu.addItem(reload)
+        let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdatesClicked), keyEquivalent: "")
+        updates.target = self
+        menu.addItem(updates)
+        let about = NSMenuItem(title: "About Halcyon \(Self.version)", action: #selector(openProjectPage), keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)
         menu.addItem(NSMenuItem(title: "Quit Halcyon", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
@@ -244,6 +264,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func togglePause() { engine.userPaused.toggle() }
+
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
+
+    @objc private func openProjectPage() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/Laith-o1/halcyon")!)
+    }
+
+    @objc private func checkForUpdatesClicked() { checkForUpdates(userInitiated: true) }
+
+    private func checkForUpdates(userInitiated: Bool) {
+        defaults.set(Date(), forKey: Key.lastUpdateCheck)
+        UpdateChecker.check(currentVersion: Self.version) { release in
+            MainActor.assumeIsolated {
+                let a = NSAlert()
+                if let release {
+                    a.messageText = "Halcyon \(release.version) is available"
+                    a.informativeText = "You have \(Self.version). Update by running the installer again:\n\ncurl -fsSL https://raw.githubusercontent.com/Laith-o1/halcyon/main/scripts/install.sh | sh\n\nor download it from the release page."
+                    a.addButton(withTitle: "Open Release Page")
+                    a.addButton(withTitle: "Later")
+                    NSApp.activate(ignoringOtherApps: true)
+                    if a.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(release.url) }
+                } else if userInitiated {
+                    a.messageText = "Halcyon is up to date"
+                    a.informativeText = "Version \(Self.version). (If you're offline, this check couldn't reach GitHub.)"
+                    NSApp.activate(ignoringOtherApps: true)
+                    a.runModal()
+                }
+            }
+        }
+    }
 
     @objc private func pickDisplayWallpaper(_ sender: NSMenuItem) {
         guard let pair = sender.representedObject as? [String], pair.count == 2 else { return }
