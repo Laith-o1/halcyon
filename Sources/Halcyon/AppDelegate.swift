@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var engine: WallpaperEngine!
     private let registry = WallpaperRegistry()
     private let lockScreen = LockScreenController()
+    private lazy var gallery = GalleryWindowController(registry: registry)
     private let defaults = UserDefaults.standard
 
     private enum Key {
@@ -63,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let pack = wanted.flatMap(registry.pack(id:)) ?? registry.packs.first {
             select(pack)
         }
+        if args.contains("--gallery") { openGallery() }
     }
 
     func applicationWillTerminate(_ notification: Notification) { engine?.stop() }
@@ -74,6 +76,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let header = NSMenuItem(title: "Halcyon", action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
+        menu.addItem(.separator())
+        let galleryItem = NSMenuItem(title: "Gallery…", action: #selector(openGallery), keyEquivalent: "g")
+        galleryItem.target = self
+        menu.addItem(galleryItem)
         menu.addItem(.separator())
 
         for pack in registry.packs {
@@ -186,6 +192,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func togglePause() { engine.userPaused.toggle() }
+
+    @objc private func openGallery() {
+        gallery.model.onSelect = { [weak self] pack in self?.select(pack) }
+        gallery.show(selected: engine.currentPack?.id)
+    }
 
     @objc private func useOnLockScreen() {
         if let pack = engine.currentPack { lockScreen.useOnLockScreen(pack) }

@@ -135,7 +135,7 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         u.time = Float(time)
         u.resolution = SIMD2(Float(size.width), Float(size.height))
         u.aspect = sim.aspect
-        u.pixel = pixelPoints * 2
+        u.pixel = pixelPoints * 2 * Float(size.height) / 2234   // same look as on a 2x display at any still size
         let ring = extra.suffix(8).map { SIMD4<Float>($0.0.x * sim.aspect, $0.0.y, Float(time - $0.1), 0) }
         setClicks(&u, ring)
         // Simulate up to `time` so the still shows fish reacting to the clicks.

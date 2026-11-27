@@ -39,8 +39,11 @@ public final class WebRuntime: NSObject, WallpaperRuntime, WKNavigationDelegate 
     })();
     """
 
-    static let blockNetworkRules = """
-    [{"trigger":{"url-filter":"^(https?|wss?|ftp)://"},"action":{"type":"block"}}]
+    /// WebKit content rules don't support `|` disjunctions, so one rule per scheme.
+    public static let blockNetworkRules = """
+    [{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},
+     {"trigger":{"url-filter":"^wss?://"},"action":{"type":"block"}},
+     {"trigger":{"url-filter":"^ftp://"},"action":{"type":"block"}}]
     """
 
     public init(pack: WallpaperPack) throws {
@@ -67,6 +70,7 @@ public final class WebRuntime: NSObject, WallpaperRuntime, WKNavigationDelegate 
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if let list { self.webView.configuration.userContentController.add(list) }
+                else { NSLog("Halcyon: network block rules failed to compile; refusing to load web pack"); return }
                 self.webView.loadFileURL(self.entry, allowingReadAccessTo: self.folder)
             }
         }

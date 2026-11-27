@@ -46,4 +46,37 @@ public final class WallpaperRegistry {
     }
 
     public func pack(id: String) -> WallpaperPack? { packs.first { $0.id == id } }
+
+    /// Validate a dropped `*.halcyon` folder and copy it into the user's Wallpapers folder
+    /// (named after its manifest id, replacing an older copy). Returns the installed pack.
+    @discardableResult
+    public func importPack(from source: URL) throws -> WallpaperPack {
+        guard source.pathExtension == "halcyon" else { throw PackError.invalid("not a .halcyon folder") }
+        let checked = try WallpaperPack.load(from: source)          // refuse broken packs before copying
+        guard checked.manifest.type != .scene else {
+            throw PackError.invalid("scene packs are compiled into the app and can't be imported")
+        }
+        let fm = FileManager.default
+        try fm.createDirectory(at: userFolder, withIntermediateDirectories: true)
+        let dest = userFolder.appendingPathComponent("\(checked.id).halcyon", isDirectory: true)
+        if dest.standardizedFileURL != source.standardizedFileURL {
+            if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
+            try fm.copyItem(at: source, to: dest)
+        }
+        reload()
+        guard let pack = pack(id: checked.id) else { throw PackError.invalid("import failed") }
+        return pack
+    }
+
+    /// True when the pack lives in the user's folder (can be removed from the gallery).
+    public func isUserPack(_ pack: WallpaperPack) -> Bool {
+        guard let f = pack.folder else { return false }
+        return f.standardizedFileURL.path.hasPrefix(userFolder.standardizedFileURL.path)
+    }
+
+    public func removeUserPack(_ pack: WallpaperPack) throws {
+        guard isUserPack(pack), let f = pack.folder else { throw PackError.invalid("only imported packs can be removed") }
+        try FileManager.default.trashItem(at: f, resultingItemURL: nil)
+        reload()
+    }
 }

@@ -192,8 +192,9 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [x] `WebRuntime`: WKWebView pack, JS bridge (`halcyon:click/move/settings` events, `halcyon.fps/paused/settings`), rAF throttled + parked at 0 fps, media suspended, non-persistent storage, network blocked (content rule list, tested), navigation limited to the pack folder
   - [x] Example web pack `Wallpapers/fireflies.halcyon` (canvas, swarms to clicks)
   - [x] Real 3D scene: **Galaxy** (built-in): 16k stars in a static GPU buffer, perspective camera orbiting + cursor parallax, density-wave spiral rotation in the vertex shader, click → ray/plane hit → shockwave through the disc; additive point sprites, ~100 B uniforms per frame (tested)
-  - [ ] Gallery window with previews (renderStill thumbnails)
-  - [ ] Pack import: drag a `.halcyon` folder onto the menu/gallery
+  - [x] Gallery window (SwiftUI, ⌘G / `--gallery`): grid with engine-rendered previews (cached per version / entry mtime, rendered one per run-loop turn, web last), type badges, click to apply, context menu (Show in Finder, Move to Trash for imported packs)
+  - [x] Pack import: drop `.halcyon` folders on the gallery → validated, copied to the user folder by id (scene packs refused), tested
+  - [x] Fixed: WebKit rejected the network-block regex (no `|` support), so web packs weren't actually network-blocked; now one rule per scheme, load refused if rules fail, compile test added
 - **Phase 5: Polish.** App bundle + Info.plist, per-Space wallpapers, launch at login, signed and notarized DMG, Sparkle updates, docs for pack authors.
 
 Wallpaper ideas backlog: koi pond 🐟, rain on glass, aquarium (3D), starfield/galaxy, lava lamp metaballs, pixel city day and night, terminal/ASCII rain, particle field that follows the cursor, real-time weather sky.

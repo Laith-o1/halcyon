@@ -1,3 +1,4 @@
+import WebKit
 import XCTest
 @testable import HalcyonCore
 
@@ -27,6 +28,17 @@ final class WebRuntimeTests: XCTestCase {
         let img = try web.renderStill(size: CGSize(width: 320, height: 200), time: 0, clicks: [])
         XCTAssertGreaterThan(img.width, 0)
         web.detach()
+    }
+
+    func testBlockRulesCompile() throws {
+        var compiled: WKContentRuleList?, error: Error?, done = false
+        WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "test-\(UUID().uuidString)",
+                                                               encodedContentRuleList: WebRuntime.blockNetworkRules) { l, e in
+            compiled = l; error = e; done = true
+        }
+        let end = Date().addingTimeInterval(5)
+        while !done && Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+        XCTAssertNil(error); XCTAssertNotNil(compiled, "network block rules must compile")
     }
 
     func testNetworkIsBlocked() throws {
