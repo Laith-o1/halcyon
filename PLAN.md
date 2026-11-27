@@ -195,7 +195,14 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [x] Gallery window (SwiftUI, ⌘G / `--gallery`): grid with engine-rendered previews (cached per version / entry mtime, rendered one per run-loop turn, web last), type badges, click to apply, context menu (Show in Finder, Move to Trash for imported packs)
   - [x] Pack import: drop `.halcyon` folders on the gallery → validated, copied to the user folder by id (scene packs refused), tested
   - [x] Fixed: WebKit rejected the network-block regex (no `|` support), so web packs weren't actually network-blocked; now one rule per scheme, load refused if rules fail, compile test added
-- **Phase 5: Polish.** App bundle + Info.plist, per-Space wallpapers, launch at login, signed and notarized DMG, Sparkle updates, docs for pack authors.
+- **Phase 5: Polish** ⏳
+  - [x] `scripts/make-app.sh` → `build/Halcyon.app` (release, `LSUIElement`, bundle id `app.halcyon.Halcyon`, ad-hoc signed with hardened runtime, 928 KB); bundled packs load from `Contents/Resources/Wallpapers`
+  - [x] Start at Login (SMAppService; enabled only when running from the .app)
+  - [ ] App icon
+  - [ ] Per-display / per-Space wallpaper choice
+  - [ ] Developer ID signing + notarized DMG (needs the user's Apple Developer account)
+  - [ ] Sparkle updates
+  - [ ] Pack-author docs (`docs/packs.md`)
 
 Wallpaper ideas backlog: koi pond 🐟, rain on glass, aquarium (3D), starfield/galaxy, lava lamp metaballs, pixel city day and night, terminal/ASCII rain, particle field that follows the cursor, real-time weather sky.
 

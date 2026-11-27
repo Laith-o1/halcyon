@@ -15,7 +15,14 @@ pause or slow down on battery.
 
 Click empty desktop and the koi swim over and circle the ripple, then scatter.
 
-## Run it
+## Install
+
+```sh
+scripts/make-app.sh          # builds build/Halcyon.app (ad-hoc signed)
+open build/Halcyon.app       # menu bar → Start at Login to keep it running
+```
+
+## Run it from source
 
 ```sh
 swift build

@@ -21,6 +21,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let i = args.firstIndex(of: "--packs"), i + 1 < args.count {
             registry.extraFolders.append(URL(fileURLWithPath: args[i + 1], isDirectory: true))
         }
+        // Packs shipped inside Halcyon.app (Contents/Resources/Wallpapers).
+        if let bundled = Bundle.main.resourceURL?.appendingPathComponent("Wallpapers", isDirectory: true),
+           FileManager.default.fileExists(atPath: bundled.path) {
+            registry.extraFolders.insert(bundled, at: 0)
+        }
         BuiltInWallpapers.register(in: registry)
         registry.reload()
 
@@ -154,6 +159,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(status)
 
         menu.addItem(.separator())
+        let login = NSMenuItem(title: "Start at Login", action: #selector(toggleLoginItem), keyEquivalent: "")
+        login.target = self
+        login.state = LoginItem.isEnabled ? .on : .off
+        login.isEnabled = LoginItem.isAvailable
+        if !LoginItem.isAvailable { login.toolTip = "Run Halcyon.app (scripts/make-app.sh) to enable this" }
+        menu.addItem(login)
         let reveal = NSMenuItem(title: "Open Wallpapers Folder", action: #selector(openFolder), keyEquivalent: "")
         reveal.target = self
         menu.addItem(reveal)
@@ -192,6 +203,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func togglePause() { engine.userPaused.toggle() }
+
+    @objc private func toggleLoginItem() {
+        do { try LoginItem.setEnabled(!LoginItem.isEnabled) }
+        catch {
+            let a = NSAlert(); a.messageText = "Couldn't change Start at Login"; a.informativeText = "\(error.localizedDescription)"
+            a.runModal()
+        }
+    }
 
     @objc private func openGallery() {
         gallery.model.onSelect = { [weak self] pack in self?.select(pack) }
