@@ -1,0 +1,25 @@
+name: Release
+# Push a tag like v0.2.0 (matching CFBundleShortVersionString in Resources/Info.plist) to publish.
+on:
+  push: { tags: ['v*'] }
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check tag matches Info.plist version
+        run: |
+          V=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Resources/Info.plist)
+          [ "v$V" = "${GITHUB_REF_NAME}" ] || { echo "Tag ${GITHUB_REF_NAME} != Info.plist v$V"; exit 1; }
+      - name: Test
+        run: swift test
+      - name: Build DMG
+        run: scripts/make-dmg.sh
+      - name: Publish GitHub release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          gh release create "$GITHUB_REF_NAME" "build/Halcyon-$V.dmg" "build/Halcyon-$V.dmg.sha256" \
+            --title "Halcyon $GITHUB_REF_NAME" --generate-notes
