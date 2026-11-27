@@ -4,7 +4,7 @@
 > Interactive 2D/3D wallpapers, shaders, video and web; a plugin format so we can keep adding wallpapers; lock-screen support.
 > **This file is the source of truth for what we're building. Update it as decisions change.**
 
-Status: **Phase 0: planning** (created 2026-11-27)
+Status: **Phase 1 done, Phase 2 (koi pond) in progress** (created 2026-11-27)
 
 ---
 
@@ -147,14 +147,32 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
 
 ---
 
-## 7. Roadmap
+## 7. Roadmap & progress checklist
 
 - **Phase 0: Plan** ✅ this file, example.md, git repo.
-- **Phase 1: Engine skeleton.** Xcode project (SwiftPM modules), menu-bar app, a desktop-level window per display, PowerGovernor, InputBridge, ShaderRuntime with one demo shader. Measure energy use.
-- **Phase 2: Koi Pond (SceneRuntime).** Caustic water shader, original pixel-art koi, steering, click ripples, lily pads. Settings schema → auto UI.
-- **Phase 3: Lock screen.** Static snapshot (route 1) → RE findings → animated aerial (route 2) → `.saver` (route 3).
+- **Phase 1: Engine skeleton** ✅ (2026-11-27)
+  - [x] SwiftPM package: `HalcyonCore` library + `Halcyon` menu-bar app + tests (`swift build`, `swift test`)
+  - [x] Pack format: `manifest.json` (+ validation, settings schema), `WallpaperRegistry` (built-ins + `~/Library/Application Support/Halcyon/Wallpapers` + `--packs <dir>`)
+  - [x] `WallpaperRuntime` protocol + `RuntimeFactory` (scenes register themselves; engine stays wallpaper-agnostic)
+  - [x] `DesktopWindow`: desktop level, all Spaces, click-through, one per display, rebuilt on display changes
+  - [x] `PowerPolicy` (pure, unit-tested) + `PowerMonitor` (battery, Low Power Mode, thermal, lock, display sleep; event-driven) + per-window occlusion
+  - [x] `InputBridge`: global click/hover only over empty desktop (window bounds + layers; no Accessibility, no keystrokes)
+  - [x] `ShaderRuntime`: single-function `.metal` packs compiled at runtime; uniforms: time, resolution, mouse, 8 clicks, 16 params
+  - [x] Demo pack `Wallpapers/calm-water.halcyon` (caustics + click ripples)
+  - [x] Menu: wallpaper picker, auto-generated settings sliders, Pause, On-Battery mode, status line, open/reload packs folder
+  - [x] Offscreen `renderStill()` (previews, lock-screen still, visual tests)
+  - [x] Verified: renders at desktop level; covered/battery → 0 fps, ~0.2% CPU (`HALCYON_DEBUG=1` logs decisions)
+  - [ ] Energy measurement while visible (powermetrics / Activity Monitor), needs an uncovered desktop
+- **Phase 2: Koi Pond (SceneRuntime)** ⏳ next
+  - [ ] Softer, wavier caustic water (shared with Calm Water)
+  - [ ] Original pixel-art koi sprite sheets (generated procedurally in code: no third-party assets)
+  - [ ] Koi steering: wander, separation, edge avoidance, attract-to-ripple then scatter; simulated at 15 Hz with interpolation
+  - [ ] Body wiggle + soft shadows, lily pads, small props
+  - [ ] Settings: koi count, water speed, ripple strength
+  - [ ] Snapshot test + register as built-in `koi-pond`
+- **Phase 3: Lock screen.** Static snapshot (route 1) → RE findings → animated aerial (route 2) → `.saver` (route 3). ⚠️ Modifies system wallpaper files: ask the user first.
 - **Phase 4: More runtimes and wallpapers.** Video, Web (JS bridge), a 3D scene (RealityKit or raw Metal), gallery UI, pack import (drag a `.halcyon` folder in).
-- **Phase 5: Polish.** Per-Space wallpapers, launch at login, signed and notarized DMG, Sparkle updates, docs for pack authors.
+- **Phase 5: Polish.** App bundle + Info.plist, per-Space wallpapers, launch at login, signed and notarized DMG, Sparkle updates, docs for pack authors.
 
 Wallpaper ideas backlog: koi pond 🐟, rain on glass, aquarium (3D), starfield/galaxy, lava lamp metaballs, pixel city day and night, terminal/ASCII rain, particle field that follows the cursor, real-time weather sky.
 

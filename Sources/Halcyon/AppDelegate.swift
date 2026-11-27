@@ -1,0 +1,226 @@
+import AppKit
+import HalcyonCore
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private var statusItem: NSStatusItem!
+    private var engine: WallpaperEngine!
+    private let registry = WallpaperRegistry()
+    private let defaults = UserDefaults.standard
+
+    private enum Key {
+        static let wallpaper = "selectedWallpaper"
+        static let batteryMode = "batteryMode"
+        static let settings = "wallpaperSettings"
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--packs"), i + 1 < args.count {
+            registry.extraFolders.append(URL(fileURLWithPath: args[i + 1], isDirectory: true))
+        }
+        BuiltInWallpapers.register(in: registry)
+        registry.reload()
+
+        do {
+            engine = try WallpaperEngine(registry: registry)
+        } catch {
+            let alert = NSAlert(); alert.messageText = "Halcyon can't start"; alert.informativeText = "\(error)"
+            alert.runModal(); NSApp.terminate(nil); return
+        }
+        if let raw = defaults.string(forKey: Key.batteryMode), let mode = BatteryMode(rawValue: raw) {
+            engine.policy.batteryMode = mode
+        }
+        if let data = defaults.data(forKey: Key.settings),
+           let saved = try? JSONDecoder().decode([String: [String: Double]].self, from: data) {
+            engine.loadSettings(saved)
+        }
+        engine.onStatusChange = { [weak self] in self?.refreshIcon() }
+        engine.start()
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+        refreshIcon()
+
+        var wanted = defaults.string(forKey: Key.wallpaper)
+        if let i = args.firstIndex(of: "--wallpaper"), i + 1 < args.count { wanted = args[i + 1] }
+        if let pack = wanted.flatMap(registry.pack(id:)) ?? registry.packs.first {
+            select(pack)
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { engine?.stop() }
+
+    // MARK: - Menu
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let header = NSMenuItem(title: "Halcyon", action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+        menu.addItem(.separator())
+
+        for pack in registry.packs {
+            let item = NSMenuItem(title: pack.manifest.name, action: #selector(pickWallpaper(_:)), keyEquivalent: "")
+            item.representedObject = pack.id
+            item.state = engine.currentPack?.id == pack.id ? .on : .off
+            item.target = self
+            menu.addItem(item)
+        }
+        if !registry.loadErrors.isEmpty {
+            let bad = NSMenuItem(title: "\(registry.loadErrors.count) pack(s) failed to load", action: nil, keyEquivalent: "")
+            bad.toolTip = registry.loadErrors.map { "\($0.key): \($0.value)" }.joined(separator: "\n")
+            bad.isEnabled = false
+            menu.addItem(bad)
+        }
+        if let err = engine.lastError {
+            let e = NSMenuItem(title: "⚠︎ \(err)", action: nil, keyEquivalent: ""); e.isEnabled = false
+            menu.addItem(e)
+        }
+
+        if let pack = engine.currentPack, !pack.manifest.settings.isEmpty {
+            menu.addItem(.separator())
+            let values = engine.settingsValues(for: pack)
+            for spec in pack.manifest.settings {
+                menu.addItem(SettingMenuItem.make(spec: spec, value: values[spec.key] ?? spec.defaultValue) { [weak self] v in
+                    self?.engine.setSetting(spec.key, v)
+                    self?.saveSettings()
+                })
+            }
+        }
+
+        menu.addItem(.separator())
+        let pause = NSMenuItem(title: engine.userPaused ? "Resume" : "Pause", action: #selector(togglePause), keyEquivalent: "p")
+        pause.target = self
+        menu.addItem(pause)
+
+        let battery = NSMenuItem(title: "On Battery", action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        for (mode, title) in [(BatteryMode.pause, "Pause (best battery)"), (.reduced, "Slow down (15 fps)"), (.full, "Keep full speed")] {
+            let i = NSMenuItem(title: title, action: #selector(pickBatteryMode(_:)), keyEquivalent: "")
+            i.representedObject = mode.rawValue
+            i.state = engine.policy.batteryMode == mode ? .on : .off
+            i.target = self
+            sub.addItem(i)
+        }
+        battery.submenu = sub
+        menu.addItem(battery)
+
+        let status = NSMenuItem(title: statusLine(), action: nil, keyEquivalent: "")
+        status.isEnabled = false
+        menu.addItem(status)
+
+        menu.addItem(.separator())
+        let reveal = NSMenuItem(title: "Open Wallpapers Folder", action: #selector(openFolder), keyEquivalent: "")
+        reveal.target = self
+        menu.addItem(reveal)
+        let reload = NSMenuItem(title: "Reload Wallpapers", action: #selector(reloadPacks), keyEquivalent: "r")
+        reload.target = self
+        menu.addItem(reload)
+        menu.addItem(NSMenuItem(title: "Quit Halcyon", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    private func statusLine() -> String {
+        let s = engine.powerState
+        let fps = engine.appliedFps.values.max() ?? 0
+        var parts = [fps == 0 ? "Paused" : "\(fps) fps"]
+        if s.onBattery { parts.append("battery") }
+        if s.lowPowerMode { parts.append("low power") }
+        if s.thermal >= .serious { parts.append("hot") }
+        return parts.joined(separator: " · ")
+    }
+
+    private func refreshIcon() {
+        guard let button = statusItem?.button else { return }
+        let paused = (engine?.appliedFps.values.max() ?? 0) == 0
+        button.image = NSImage(systemSymbolName: paused ? "drop" : "drop.fill", accessibilityDescription: "Halcyon")
+    }
+
+    // MARK: - Actions
+
+    private func select(_ pack: WallpaperPack) {
+        engine.show(pack)
+        defaults.set(pack.id, forKey: Key.wallpaper)
+    }
+
+    @objc private func pickWallpaper(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let pack = registry.pack(id: id) else { return }
+        select(pack)
+    }
+
+    @objc private func togglePause() { engine.userPaused.toggle() }
+
+    @objc private func pickBatteryMode(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let mode = BatteryMode(rawValue: raw) else { return }
+        engine.policy.batteryMode = mode
+        defaults.set(raw, forKey: Key.batteryMode)
+    }
+
+    @objc private func openFolder() {
+        try? FileManager.default.createDirectory(at: WallpaperRegistry.defaultUserFolder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(WallpaperRegistry.defaultUserFolder)
+    }
+
+    @objc private func reloadPacks() {
+        registry.reload()
+        if let id = engine.currentPack?.id, let pack = registry.pack(id: id) { engine.show(pack) }
+    }
+
+    private func saveSettings() {
+        if let data = try? JSONEncoder().encode(engine.allSettings) { defaults.set(data, forKey: Key.settings) }
+    }
+}
+
+/// A menu row with a label and a slider or checkbox, generated from a pack's settings schema.
+@MainActor
+enum SettingMenuItem {
+    static func make(spec: SettingSpec, value: Double, onChange: @escaping @MainActor (Double) -> Void) -> NSMenuItem {
+        let item = NSMenuItem()
+        let view = NSView(frame: NSRect(x: 0, y: 0, width: 240, height: 44))
+        let label = NSTextField(labelWithString: spec.label)
+        label.font = .menuFont(ofSize: 12)
+        label.textColor = .secondaryLabelColor
+        label.frame = NSRect(x: 18, y: 24, width: 210, height: 16)
+        view.addSubview(label)
+        let control: NSControl
+        switch spec.kind {
+        case .toggle:
+            let box = ActionCheckbox(title: "", onChange: onChange)
+            box.state = value >= 0.5 ? .on : .off
+            control = box
+        case .slider, .color:
+            control = ActionSlider(value: value, min: spec.min ?? 0, max: spec.max ?? 1, onChange: onChange)
+        }
+        control.frame = NSRect(x: 16, y: 2, width: 210, height: 22)
+        view.addSubview(control)
+        item.view = view
+        return item
+    }
+}
+
+final class ActionSlider: NSSlider {
+    private let onChange: @MainActor (Double) -> Void
+    init(value: Double, min: Double, max: Double, onChange: @escaping @MainActor (Double) -> Void) {
+        self.onChange = onChange
+        super.init(frame: .zero)
+        minValue = min; maxValue = max; doubleValue = value
+        isContinuous = true
+        target = self; action = #selector(changed)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func changed() { onChange(doubleValue) }
+}
+
+final class ActionCheckbox: NSButton {
+    private let onChange: @MainActor (Double) -> Void
+    init(title: String, onChange: @escaping @MainActor (Double) -> Void) {
+        self.onChange = onChange
+        super.init(frame: .zero)
+        setButtonType(.switch); self.title = title
+        target = self; action = #selector(changed)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func changed() { onChange(state == .on ? 1 : 0) }
+}

@@ -1,0 +1,49 @@
+import AppKit
+import Metal
+import MetalKit
+
+/// Input delivered to a wallpaper, in the wallpaper's own coordinates:
+/// `point` is normalized 0…1 with (0,0) at the top-left of that display.
+public enum DesktopInputEvent: Sendable, Equatable {
+    case click(point: SIMD2<Float>)
+    case move(point: SIMD2<Float>)
+}
+
+/// Something that draws one wallpaper on one display.
+/// One instance per display; the engine owns the view, frame pacing and power decisions.
+@MainActor
+public protocol WallpaperRuntime: AnyObject {
+    /// Called once with the view to draw into. Set yourself as its delegate or add sublayers.
+    func attach(to view: MTKView) throws
+    func handle(_ event: DesktopInputEvent)
+    /// Current settings values (keys from the manifest's settings schema).
+    func apply(settings: [String: Double])
+    func detach()
+    /// Render one frame offscreen (previews, lock-screen still, tests).
+    /// `clicks` are (point, secondsAgo) pairs to show interaction in the snapshot.
+    func renderStill(size: CGSize, time: Double, clicks: [(SIMD2<Float>, Double)]) throws -> CGImage
+}
+
+/// Builds runtimes for a pack. Native scenes (e.g. the koi pond) register themselves here,
+/// so the engine never has to know about a specific wallpaper.
+@MainActor
+public final class RuntimeFactory {
+    public typealias SceneBuilder = @MainActor (WallpaperPack, MTLDevice) throws -> WallpaperRuntime
+
+    public static let shared = RuntimeFactory()
+    private var scenes: [String: SceneBuilder] = [:]
+
+    public func registerScene(_ id: String, builder: @escaping SceneBuilder) { scenes[id] = builder }
+
+    public func makeRuntime(for pack: WallpaperPack, device: MTLDevice) throws -> WallpaperRuntime {
+        switch pack.manifest.type {
+        case .shader:
+            return try ShaderRuntime(pack: pack, device: device)
+        case .scene:
+            guard let build = scenes[pack.manifest.entry] else { throw PackError.missingEntry("scene '\(pack.manifest.entry)'") }
+            return try build(pack, device)
+        case .video, .web:
+            throw PackError.invalid("\(pack.manifest.type.rawValue) wallpapers are not supported yet")
+        }
+    }
+}

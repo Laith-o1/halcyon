@@ -1,0 +1,15 @@
+{
+  "id": "calm-water",
+  "name": "Calm Water",
+  "version": "1.0.0",
+  "author": "Halcyon",
+  "type": "shader",
+  "entry": "water.metal",
+  "interactive": ["click"],
+  "defaultFps": 30,
+  "settings": [
+    { "key": "speed",   "label": "Speed",          "kind": "slider", "default": 0.6, "min": 0.1, "max": 2.0 },
+    { "key": "scale",   "label": "Caustic size",   "kind": "slider", "default": 1.0, "min": 0.5, "max": 2.5 },
+    { "key": "ripple",  "label": "Ripple strength", "kind": "slider", "default": 1.0, "min": 0.0, "max": 2.0 }
+  ]
+}

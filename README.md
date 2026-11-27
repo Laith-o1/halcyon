@@ -1,0 +1,49 @@
+# Halcyon
+
+Open-source, battery-first live wallpaper engine for macOS (Apple Silicon, macOS 14+).
+Interactive wallpapers drawn with Metal at desktop level, under your icons, with
+strict power rules: **0 fps whenever the desktop is hidden, locked or asleep**, and
+pause or slow down on battery.
+
+> Status: early development. See [PLAN.md](PLAN.md) for the roadmap.
+
+## Run it
+
+```sh
+swift build
+.build/debug/Halcyon --packs "$PWD/Wallpapers" --wallpaper calm-water
+```
+
+A drop icon appears in the menu bar: pick a wallpaper, tweak its settings, pause,
+or choose what happens on battery. `HALCYON_DEBUG=1` logs every frame-rate decision.
+
+## Make a wallpaper
+
+A wallpaper is a folder named `something.halcyon`:
+
+```
+my-wallpaper.halcyon/
+├── manifest.json
+└── shader.metal
+```
+
+```json
+{ "id": "my-wallpaper", "name": "My Wallpaper", "type": "shader", "entry": "shader.metal",
+  "interactive": ["click"], "defaultFps": 30,
+  "settings": [{ "key": "speed", "label": "Speed", "kind": "slider", "default": 1, "min": 0, "max": 3 }] }
+```
+
+```metal
+float4 wallpaper(float2 uv, constant HalcyonUniforms& u) {
+    float speed = param(u, 0);                 // settings, in manifest order
+    float3 c = 0.5 + 0.5 * cos(u.time * speed + uv.xyx * 3.0 + float3(0, 2, 4));
+    return float4(c, 1);
+}
+```
+
+Uniforms: `time`, `resolution`, `mouse` (0…1, top-left origin), `clicks[8]` (xy, click time), `clickCount`, and `param(u, i)`.
+Drop the folder into `~/Library/Application Support/Halcyon/Wallpapers/` and choose **Reload Wallpapers**.
+
+## License
+
+MIT
