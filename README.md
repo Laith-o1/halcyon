@@ -52,6 +52,15 @@ float4 wallpaper(float2 uv, constant HalcyonUniforms& u) {
 Uniforms: `time`, `resolution`, `mouse` (0…1, top-left origin), `clicks[8]` (xy, click time), `clickCount`, and `param(u, i)`.
 Drop the folder into `~/Library/Application Support/Halcyon/Wallpapers/` and choose **Reload Wallpapers**.
 
+### Video wallpapers
+
+```json
+{ "id": "my-loop", "name": "My Loop", "type": "video", "entry": "loop.mov" }
+```
+
+Use HEVC (`hvc1`) for hardware decoding. Video is muted, never keeps the display awake,
+and stops completely whenever the desktop is hidden (or on battery, by default).
+
 ## License
 
 MIT

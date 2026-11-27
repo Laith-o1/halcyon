@@ -22,6 +22,13 @@ public protocol WallpaperRuntime: AnyObject {
     /// Render one frame offscreen (previews, lock-screen still, tests).
     /// `clicks` are (point, secondsAgo) pairs to show interaction in the snapshot.
     func renderStill(size: CGSize, time: Double, clicks: [(SIMD2<Float>, Double)]) throws -> CGImage
+    /// The governor's decision for this display (0 = paused). Metal runtimes can ignore it because
+    /// the engine pauses their view; video/web runtimes must stop their own playback.
+    func setFrameBudget(_ fps: Int)
+}
+
+public extension WallpaperRuntime {
+    func setFrameBudget(_ fps: Int) {}
 }
 
 /// Builds runtimes for a pack. Native scenes (e.g. the koi pond) register themselves here,
@@ -42,8 +49,10 @@ public final class RuntimeFactory {
         case .scene:
             guard let build = scenes[pack.manifest.entry] else { throw PackError.missingEntry("scene '\(pack.manifest.entry)'") }
             return try build(pack, device)
-        case .video, .web:
-            throw PackError.invalid("\(pack.manifest.type.rawValue) wallpapers are not supported yet")
+        case .video:
+            return try VideoRuntime(pack: pack)
+        case .web:
+            throw PackError.invalid("web wallpapers are not supported yet")
         }
     }
 }

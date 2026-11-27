@@ -127,6 +127,7 @@ public final class WallpaperEngine {
                 if Self.debug { NSLog("Halcyon: display %u -> %d fps (visible=%d battery=%d lpm=%d locked=%d)", id, fps,
                                       s.wallpaperVisible ? 1 : 0, s.onBattery ? 1 : 0, s.lowPowerMode ? 1 : 0, s.screenLocked ? 1 : 0) }
                 window.setFps(fps)
+                runtimes[id]?.setFrameBudget(fps)
                 appliedFps[id] = fps
             }
         }

@@ -176,7 +176,13 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [ ] Optional props: small pufferfish/turtle, falling petals
   - [ ] Energy measurement while visible (Phase 1 carry-over)
 - **Phase 3: Lock screen.** Static snapshot (route 1) → RE findings → animated aerial (route 2) → `.saver` (route 3). ⚠️ Modifies system wallpaper files: ask the user first.
-- **Phase 4: More runtimes and wallpapers.** Video, Web (JS bridge), a 3D scene (RealityKit or raw Metal), gallery UI, pack import (drag a `.halcyon` folder in).
+- **Phase 4: More runtimes and wallpapers** ⏳
+  - [x] `setFrameBudget(_:)` hook so non-Metal runtimes obey the governor
+  - [x] `VideoRuntime`: muted AVPlayerLooper, aspect-fill, never blocks display sleep, stops at 0 fps, still via AVAssetImageGenerator (tested with a generated clip, no binary fixtures)
+  - [ ] `WebRuntime`: WKWebView pack (`index.html`), JS bridge (`halcyon` clicks/settings), rAF throttled to the fps budget, non-persistent data store
+  - [ ] A real 3D scene (raw Metal; e.g. aquarium or starfield) to prove 3D packs
+  - [ ] Gallery window with previews (renderStill thumbnails)
+  - [ ] Pack import: drag a `.halcyon` folder onto the menu/gallery
 - **Phase 5: Polish.** App bundle + Info.plist, per-Space wallpapers, launch at login, signed and notarized DMG, Sparkle updates, docs for pack authors.
 
 Wallpaper ideas backlog: koi pond 🐟, rain on glass, aquarium (3D), starfield/galaxy, lava lamp metaballs, pixel city day and night, terminal/ASCII rain, particle field that follows the cursor, real-time weather sky.
