@@ -11,6 +11,33 @@ final class LockScreenController {
     private let aerial = LockScreenAerial()
     private var process: Process?
     var onChange: (() -> Void)?
+    private var watcher: DispatchSourceFileSystemObject?
+
+    /// Re-apply our loop if macOS replaced it (checked at launch and whenever the Aerial
+    /// videos folder changes).
+    func startGuard() {
+        check()
+        let dir = aerial.store.appendingPathComponent("videos")
+        let fd = open(dir.path, O_EVTONLY)
+        guard fd >= 0 else { return }
+        let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete], queue: .main)
+        src.setEventHandler { [weak self] in
+            // Let a download finish writing before comparing.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { MainActor.assumeIsolated { self?.check() } }
+        }
+        src.setCancelHandler { close(fd) }
+        src.resume()
+        watcher = src
+    }
+
+    private func check() {
+        do {
+            if try aerial.reapplyIfReplaced() {
+                NSLog("Halcyon: macOS replaced the lock-screen loop; re-applied it")
+                onChange?()
+            }
+        } catch { NSLog("Halcyon: lock-screen guard failed: %@", "\(error)") }
+    }
 
     static var loopsFolder: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

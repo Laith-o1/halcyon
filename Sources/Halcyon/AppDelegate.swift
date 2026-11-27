@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         engine.onStatusChange = { [weak self] in self?.refreshIcon() }
         lockScreen.onChange = { [weak self] in self?.statusItem?.menu?.update() }
+        lockScreen.startGuard()
         engine.start()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)

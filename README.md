@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" width="96" align="right" alt="Halcyon icon">
+
 # Halcyon
 
 Open-source, battery-first live wallpaper engine for macOS (Apple Silicon, macOS 14+).

@@ -25,9 +25,21 @@ final class LockScreenAerialTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: ls.backup(id)), original)
         XCTAssertTrue(try ls.downloaded()[0].isHalcyon)
 
+        // macOS re-downloads the Aerial over our loop → guard puts the loop back, new file becomes the backup.
+        XCTAssertFalse(try ls.reapplyIfReplaced(), "nothing to do while our loop is in place")
+        // A partial (unplayable) re-download must NOT replace the good backup.
+        let partial = Data("APPLE-PARTIAL-DOWNLOAD".utf8)
+        try FileManager.default.removeItem(at: ls.video(id))
+        try partial.write(to: ls.video(id))
+        XCTAssertTrue(try ls.reapplyIfReplaced())
+        XCTAssertEqual(try Data(contentsOf: ls.video(id)), Data("HALCYON-2".utf8), "loop put back")
+        XCTAssertEqual(try Data(contentsOf: ls.backup(id)), original, "good backup kept")
+        let redownload = original
+
         XCTAssertEqual(try ls.restoreAll(), [id])
-        XCTAssertEqual(try Data(contentsOf: ls.video(id)), original)
+        XCTAssertEqual(try Data(contentsOf: ls.video(id)), redownload)
         XCTAssertFalse(FileManager.default.fileExists(atPath: ls.backup(id).path))
+        XCTAssertFalse(try ls.reapplyIfReplaced(), "restore clears the guard record")
         XCTAssertThrowsError(try ls.install(loop: loop1, asAerial: "X"), "not downloaded")
     }
 }

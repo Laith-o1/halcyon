@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// Puts a Halcyon loop on the lock screen by swapping the video of an already-downloaded
@@ -58,6 +59,13 @@ public struct LockScreenAerial {
             try fm.removeItem(at: target)                         // a previous Halcyon loop
         }
         try fm.copyItem(at: loop, to: target)
+        // Keep a private copy of the loop so the guard can re-apply it even if the source moves.
+        let kept = backups.deletingLastPathComponent().appendingPathComponent("installed-loop.mov")
+        if loop.standardizedFileURL != kept.standardizedFileURL {
+            if fm.fileExists(atPath: kept.path) { try fm.removeItem(at: kept) }
+            try fm.copyItem(at: loop, to: kept)
+        }
+        try saveRecord(loop: kept, id: id)
     }
 
     /// Put Apple's original video back.
@@ -66,6 +74,55 @@ public struct LockScreenAerial {
         guard fm.fileExists(atPath: backup(id).path) else { throw PackError.invalid("no Halcyon backup for \(id)") }
         if fm.fileExists(atPath: video(id).path) { try fm.removeItem(at: video(id)) }
         try fm.moveItem(at: backup(id), to: video(id))
+        if loadRecord()?.aerialID == id { try? fm.removeItem(at: recordURL) }
+    }
+
+    // MARK: - Guard against macOS replacing our loop
+
+    struct InstallRecord: Codable { var aerialID: String; var loopPath: String; var loopSize: Int64 }
+
+    var recordURL: URL { backups.deletingLastPathComponent().appendingPathComponent("lockscreen.json") }
+
+    func saveRecord(loop: URL, id: String) throws {
+        let size = try FileManager.default.attributesOfItem(atPath: loop.path)[.size] as? Int64 ?? -1
+        let data = try JSONEncoder().encode(InstallRecord(aerialID: id, loopPath: loop.path, loopSize: size))
+        try FileManager.default.createDirectory(at: recordURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: recordURL, options: .atomic)
+    }
+
+    func loadRecord() -> InstallRecord? {
+        (try? Data(contentsOf: recordURL)).flatMap { try? JSONDecoder().decode(InstallRecord.self, from: $0) }
+    }
+
+    /// If macOS replaced our loop (e.g. re-downloaded the Aerial), keep its new file as the backup
+    /// and put the loop back. Returns true when something was re-applied.
+    @discardableResult
+    public func reapplyIfReplaced() throws -> Bool {
+        guard let rec = loadRecord() else { return false }
+        let fm = FileManager.default
+        let target = video(rec.aerialID)
+        guard fm.fileExists(atPath: rec.loopPath) else { return false }
+        let current = (try? fm.attributesOfItem(atPath: target.path)[.size] as? Int64) ?? nil
+        if current == rec.loopSize { return false }                 // still ours
+        try fm.createDirectory(at: backups, withIntermediateDirectories: true)
+        if current != nil {
+            if Self.isCompleteVideo(target) || !fm.fileExists(atPath: backup(rec.aerialID).path) {
+                // A complete fresh Apple file becomes the backup (newest original wins).
+                if fm.fileExists(atPath: backup(rec.aerialID).path) { try fm.removeItem(at: backup(rec.aerialID)) }
+                try fm.moveItem(at: target, to: backup(rec.aerialID))
+            } else {
+                // Partial/unreadable download: never let it overwrite a good backup.
+                try fm.removeItem(at: target)
+            }
+        }
+        try fm.copyItem(at: URL(fileURLWithPath: rec.loopPath), to: target)
+        return true
+    }
+
+    /// A playable movie with a video track and a real duration (not a half-written download).
+    static func isCompleteVideo(_ url: URL) -> Bool {
+        let asset = AVURLAsset(url: url)
+        return asset.isPlayable && !asset.tracks(withMediaType: .video).isEmpty && CMTimeGetSeconds(asset.duration) > 0.5
     }
 
     public func restoreAll() throws -> [String] {
