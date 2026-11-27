@@ -218,6 +218,20 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [x] Pack-author docs (`docs/packs.md`)
   - [x] `renderScale` manifest key (default 1 px/pt): ~2–3x less GPU with no visible change for soft scenes
 
+- **Phase 6: More wallpapers & hardening** ⏳ (2026-11-28)
+  - [x] New shader packs: **Rain on Glass** (lens drops over bokeh city, click wipes the fog), **Lava Lamp** (metaballs, click adds heat, 0.5 px/pt), **Terminal Rain** (procedural 5×7 glyph columns, click pulse)
+  - [x] `--gpu-bench [frames]`: exact GPU ms/frame per pack from Metal timestamps at real drawable size (system-wide ioreg sampling proved unreliable: baseline jumped to 27% from other apps)
+  - [x] **Fixed use-after-free** in `OffscreenRenderer` (CGContext was given a temporary `&array` pointer): crashed release builds in snapshot/preview/export paths; CoreGraphics now owns the buffer. Full suite also passes with `swift test -c release`
+
+    | Pack | GPU ms/frame | at fps | GPU busy |
+    |---|---|---|---|
+    | calm-water | 1.03 | 24 | 2.5% |
+    | galaxy | 0.50 | 30 | 1.5% |
+    | koi-pond | 1.25 (no water cache in this path) | 30 | 3.7% |
+    | lava-lamp | 0.22 | 24 | 0.5% |
+    | rain-glass | 1.96 | 24 | 4.7% |
+    | terminal-rain | 0.11 | 20 | 0.2% |
+
 Wallpaper ideas backlog: koi pond 🐟, rain on glass, aquarium (3D), starfield/galaxy, lava lamp metaballs, pixel city day and night, terminal/ASCII rain, particle field that follows the cursor, real-time weather sky.
 
 ---

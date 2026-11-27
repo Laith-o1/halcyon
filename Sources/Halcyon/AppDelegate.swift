@@ -31,6 +31,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         registry.reload()
 
         // Dev: --snapshot out.png [--wallpaper id] [--size 1728x1117] [--click 0.5,0.5,1.5]
+        if let i = args.firstIndex(of: "--gpu-bench") {
+            let n = (i + 1 < args.count ? Int(args[i + 1]) : nil) ?? 40
+            GPUBench.run(registry: registry, frames: n); exit(0)
+        }
         if let out = LockScreenCommands.arg(args, "--export-loop") {
             exit(LockScreenCommands.exportLoop(registry: registry, args: args, output: out))
         }

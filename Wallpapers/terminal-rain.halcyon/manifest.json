@@ -1,0 +1,9 @@
+{
+  "id": "terminal-rain", "name": "Terminal Rain", "version": "1.0.0", "author": "Halcyon",
+  "type": "shader", "entry": "rain.metal", "interactive": ["click"], "defaultFps": 20, "renderScale": 1,
+  "settings": [
+    { "key": "speed", "label": "Speed",     "kind": "slider", "default": 1.0, "min": 0.3, "max": 2.5 },
+    { "key": "size",  "label": "Glyph size", "kind": "slider", "default": 1.0, "min": 0.6, "max": 2.0 },
+    { "key": "hue",   "label": "Colour",    "kind": "slider", "default": 0.33, "min": 0.0, "max": 1.0 }
+  ]
+}

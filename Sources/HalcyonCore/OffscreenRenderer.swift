@@ -7,6 +7,9 @@ import UniformTypeIdentifiers
 /// Renders into a texture and reads it back as a CGImage. Used for previews,
 /// the lock-screen still, and visual tests.
 public enum OffscreenRenderer {
+    /// GPU execution time of the most recent render, in seconds (from Metal timestamps).
+    nonisolated(unsafe) public static var lastGPUTime: CFTimeInterval = 0
+
     public static func render(device: MTLDevice, queue: MTLCommandQueue, size: CGSize,
                               encode: (MTLRenderCommandEncoder) -> Void) throws -> CGImage {
         let w = max(1, Int(size.width)), h = max(1, Int(size.height))
@@ -26,13 +29,16 @@ public enum OffscreenRenderer {
         enc.endEncoding()
         cmd.commit()
         cmd.waitUntilCompleted()
+        lastGPUTime = cmd.gpuEndTime - cmd.gpuStartTime
 
-        var bytes = [UInt8](repeating: 0, count: w * h * 4)
-        tex.getBytes(&bytes, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+        // Let CoreGraphics own the pixel memory. (Passing `&array` here would hand CGContext a
+        // pointer that is only valid during the call: a use-after-free that crashes in release.)
         let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-        guard let ctx = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info.rawValue),
-              let image = ctx.makeImage() else { throw PackError.invalid("offscreen readback") }
+              let data = ctx.data else { throw PackError.invalid("offscreen readback") }
+        tex.getBytes(data, bytesPerRow: ctx.bytesPerRow, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+        guard let image = ctx.makeImage() else { throw PackError.invalid("offscreen readback") }
         return image
     }
 

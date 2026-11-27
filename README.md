@@ -14,6 +14,8 @@ pause or slow down on battery.
 | ![Koi Pond](docs/images/koi-pond.jpg) | ![Galaxy](docs/images/galaxy.jpg) |
 | **Calm Water** (shader pack) | **Fireflies** (web pack) |
 | ![Calm Water](docs/images/calm-water.jpg) | ![Fireflies](docs/images/fireflies.jpg) |
+| **Rain on Glass** | **Lava Lamp** · **Terminal Rain** |
+| ![Rain on Glass](docs/images/rain-glass.jpg) | ![Lava Lamp](docs/images/lava-lamp.jpg) ![Terminal Rain](docs/images/terminal-rain.jpg) |
 
 Click empty desktop and the koi swim over and circle the ripple, then scatter.
 

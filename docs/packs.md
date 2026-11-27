@@ -60,5 +60,8 @@ addEventListener('halcyon:settings', e => apply(e.detail));
 ## Measuring cost
 
 ```sh
-scripts/bench.sh 15     # CPU % of one core + system GPU utilization per wallpaper
+.build/release/Halcyon --packs "$PWD/Wallpapers" --gpu-bench 40   # exact GPU ms/frame per pack (preferred)
+scripts/bench.sh 15     # live CPU % + system GPU utilization (noisy if other apps use the GPU)
 ```
+
+Aim for under ~2 ms/frame at your pack's `renderScale` on an M-series Mac.
