@@ -179,13 +179,13 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
     | Wallpaper | CPU (1 core) | GPU before (2 px/pt) | GPU after |
     |---|---|---|---|
     | Calm Water | 2.3% | ~30% | **~9%** (0.75 px/pt, 24 fps) |
-    | Koi Pond | 2.7% | ~30% | **~14%** (1 px/pt) |
+    | Koi Pond | 2.7% | ~30% | **~10%** (1 px/pt + 15 Hz water cache) |
     | Galaxy | 2.7% | ~13% | **~9%** |
     | Fireflies (web) | 0.7%* | n/a | ~3%* |
 
     \*the web page runs in WebKit's own process (not counted) and may be throttled while covered; measure on a visible desktop.
     All of these drop to **0** when covered, locked, asleep or (by default) on battery.
-  - [ ] Further GPU cut for the koi water: cheaper caustic (one Voronoi layer + texture lookups, or render caustics into a small texture at 15 Hz and composite)
+  - [x] Koi water cached in a texture, refreshed at 15 Hz (every frame while a ripple animates); fish composited every frame: GPU ~14% → **~10%**, looks identical (live capture)
 - **Phase 3: Lock screen** ⏳ (user approved 2026-11-27)
   - [x] `renderFrame(size:time:dt:)` on every runtime + deterministic `sceneSeed`
   - [x] `LoopExporter`: any wallpaper → seamless HEVC loop (A/B crossfade with two identically-seeded runtimes, O(1) memory). 4K/30 s koi loop: 45 s to render, ~50 MB

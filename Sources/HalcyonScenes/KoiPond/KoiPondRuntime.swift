@@ -59,6 +59,12 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
     private let queue: MTLCommandQueue
     private let waterPipeline: MTLRenderPipelineState
     private let spritePipeline: MTLRenderPipelineState
+    private let copyPipeline: MTLRenderPipelineState
+    /// Water is re-rendered at 15 Hz into this texture (every frame while a ripple animates);
+    /// fish are drawn over it every frame. Roughly halves the scene's GPU cost.
+    private var waterTexture: MTLTexture?
+    private var lastWaterTime: Float = -1
+    static let waterInterval: Float = 1.0 / 15.0
     private var uniforms = PondUniforms()
     private var sim: KoiSimulation
     private let start = CACurrentMediaTime()
@@ -90,6 +96,12 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         ca.sourceAlphaBlendFactor = .one
         ca.destinationAlphaBlendFactor = .oneMinusSourceAlpha
         spritePipeline = try device.makeRenderPipelineState(descriptor: s)
+
+        let c = MTLRenderPipelineDescriptor()
+        c.vertexFunction = lib.makeFunction(name: "pond_vertex")
+        c.fragmentFunction = lib.makeFunction(name: "copy_fragment")
+        c.colorAttachments[0].pixelFormat = .bgra8Unorm
+        copyPipeline = try device.makeRenderPipelineState(descriptor: c)
 
         sim = KoiSimulation(aspect: 1.6, seed: seed)
         super.init()
@@ -188,15 +200,42 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         sim.step(dt: dt, time: time)
 
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
-              let cmd = queue.makeCommandBuffer(), let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else { return }
+              let cmd = queue.makeCommandBuffer() else { return }
         uniforms.time = time
         uniforms.resolution = SIMD2(Float(view.drawableSize.width), Float(view.drawableSize.height))
         uniforms.aspect = sim.aspect
         uniforms.pixel = pixelPoints * backingScale
         clicks.removeAll { time - $0.z > 4.5 }
         setClicks(&uniforms, clicks)
+
+        // 1. Refresh the cached water when due (always while a ripple is animating).
+        let tex = waterTarget(for: view.drawableSize)
+        let rippling = !clicks.isEmpty
+        if let tex, rippling || time - lastWaterTime >= Self.waterInterval || lastWaterTime < 0 {
+            let wp = MTLRenderPassDescriptor()
+            wp.colorAttachments[0].texture = tex
+            wp.colorAttachments[0].loadAction = .dontCare
+            wp.colorAttachments[0].storeAction = .store
+            if let we = cmd.makeRenderCommandEncoder(descriptor: wp) {
+                we.setRenderPipelineState(waterPipeline)
+                we.setFragmentBytes(&uniforms, length: MemoryLayout<PondUniforms>.stride, index: 0)
+                we.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+                we.endEncoding()
+                lastWaterTime = time
+            }
+        }
+
+        // 2. Composite water + sprites into the drawable.
+        guard let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else { return }
         let sprites = sim.sprites()
-        encode(enc, uniforms: &uniforms, sprites: sprites)
+        if let tex {
+            enc.setRenderPipelineState(copyPipeline)
+            enc.setFragmentTexture(tex, index: 0)
+            enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            encodeSprites(enc, uniforms: &uniforms, sprites: sprites)
+        } else {
+            encode(enc, uniforms: &uniforms, sprites: sprites)
+        }
         enc.endEncoding()
         cmd.present(drawable)
         cmd.commit()
@@ -204,11 +243,26 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
 
     // MARK: Drawing
 
+    private func waterTarget(for size: CGSize) -> MTLTexture? {
+        let w = Int(size.width), h = Int(size.height)
+        guard w > 0, h > 0 else { return nil }
+        if let t = waterTexture, t.width == w, t.height == h { return t }
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
+        d.usage = [.renderTarget, .shaderRead]
+        d.storageMode = .private
+        waterTexture = device.makeTexture(descriptor: d)
+        lastWaterTime = -1
+        return waterTexture
+    }
+
     private func encode(_ enc: MTLRenderCommandEncoder, uniforms u: inout PondUniforms, sprites: [Sprite]) {
         enc.setRenderPipelineState(waterPipeline)
         enc.setFragmentBytes(&u, length: MemoryLayout<PondUniforms>.stride, index: 0)
         enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        encodeSprites(enc, uniforms: &u, sprites: sprites)
+    }
 
+    private func encodeSprites(_ enc: MTLRenderCommandEncoder, uniforms u: inout PondUniforms, sprites: [Sprite]) {
         guard !sprites.isEmpty else { return }
         enc.setRenderPipelineState(spritePipeline)
         enc.setVertexBytes(&u, length: MemoryLayout<PondUniforms>.stride, index: 0)

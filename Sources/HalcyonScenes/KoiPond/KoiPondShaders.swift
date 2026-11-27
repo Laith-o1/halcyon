@@ -99,6 +99,12 @@ enum KoiPondShaders {
         return float4(saturate(col), 1.0);
     }
 
+    // ---------- cached water composite ----------
+    fragment float4 copy_fragment(VOut in [[stage_in]], texture2d<float> tex [[texture(0)]]) {
+        constexpr sampler smp(filter::nearest, address::clamp_to_edge);
+        return tex.sample(smp, in.uv);
+    }
+
     // ---------- sprites (koi, lily pads, shadows) ----------
     struct SOut {
         float4 position [[position]];
