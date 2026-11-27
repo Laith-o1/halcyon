@@ -1,0 +1,167 @@
+# Tidepool: project plan (living memory)
+
+> Open-source, battery-first live wallpaper engine for macOS (Apple Silicon).
+> Interactive 2D/3D wallpapers, shaders, video and web; a plugin format so we can keep adding wallpapers; lock-screen support.
+> **This file is the source of truth for what we're building. Update it as decisions change.**
+
+Status: **Phase 0: planning** (created 2026-11-27)
+
+---
+
+## 1. Goals
+
+1. **Many wallpapers, one engine.** The koi pond ([example.md](example.md)) is only the first. Adding a new wallpaper must not require touching the engine.
+2. **Interactive.** Wallpapers react to clicks, cursor movement, time of day, and optionally audio, battery, or weather.
+3. **3D capable.** Real-time 3D scenes as well as 2D sprites and shaders.
+4. **Battery first.** On an idle desktop it should use close to zero energy, and it should never get in the way of the apps running on top of it.
+5. **Lock screen.** The current wallpaper also shows on the lock screen (see §6, the hardest part).
+6. **Native Mac app.** Menu-bar app plus a settings/gallery window; multi-display support; per-display and per-Space choice.
+
+Non-goals (for now): Windows/Linux, a Steam Workshop client, and a marketplace.
+
+---
+
+## 2. Existing engines we studied (Nov 2026)
+
+What we'll borrow from each:
+
+| Project | Why it matters to us | Borrow |
+|---|---|---|
+| [Plash](https://github.com/sindresorhus/Plash) (~4k★, MIT) | Most mature open-source Mac wallpaper app; web pages as wallpapers | Desktop window level setup, browsing mode, "deactivate on battery" UX, multi-display |
+| [OpenWallpaperMac](https://github.com/MozeeB/OpenWallpaperMac) (MIT) | Video, web, Metal shader and Wallpaper Engine (WE) import in one app | **Pause-rule system**: fullscreen, battery, Low Power Mode, overheating |
+| [ooid](https://github.com/magicsk/ooid) (GPL-3) | 22 interactive Metal shader wallpapers that also work as a screensaver | Shader host plus mouse uniforms; `.saver` bundle packaging |
+| [Palle](https://github.com/mythreyen/palle) (MIT) | Real-time 3D in Metal with mouse parallax; frame rate steps down on battery | Adaptive fps ladder |
+| [ShaderDesk](https://github.com/ilrein/shaderdesk) (MIT) | One `.metal` file = one wallpaper, compiled at runtime | **Plugin idea**: drop in a file, no rebuild |
+| [Keksuccino LiveWallpaper](https://github.com/Keksuccino/LiveWallpaper) | Rust+Metal renderer; claims **lock screen** support | Its lock-screen mechanism (main RE target, §6) |
+| [open-wallpaper-engine-mac](https://github.com/deepratna-awale/open-wallpaper-engine-mac) (GPL-3, beta) | Plays Wallpaper Engine scenes on Mac | Possibly WE `scene.pkg` import later |
+| [Wallnetic](https://github.com/fatihkan/wallnetic) (MIT) | Polished SwiftUI + Metal video wallpaper app | Video path, Liquid Glass UI patterns |
+
+License note: we can copy code only from MIT projects (with attribution). GPL projects (ooid, open-wallpaper-engine-mac) are for **ideas only**, unless we decide to make Tidepool GPL too. **Decision: Tidepool is MIT**, so we clean-room anything GPL.
+
+---
+
+## 3. Language and stack decision
+
+**Swift 6 + AppKit/SwiftUI + Metal** (SpriteKit/SceneKit/RealityKit where they help).
+
+Why:
+- The desktop window level, display/Space/fullscreen notifications, power state (`ProcessInfo.isLowPowerModeEnabled`, IOKit power sources, thermal state), occlusion (`NSWindow.occlusionState`) and screensaver/lock-screen hooks are all native AppKit/IOKit APIs. Swift reaches them with no bridging layer.
+- Metal is the most power-efficient way to draw on Apple Silicon. Calling it directly from Swift gives us full control over frame pacing (`CAMetalDisplayLink` / `MTKView` with `preferredFramesPerSecond`, and drawing only when something changed).
+- Toolchain already installed: Xcode 26.1, Swift 6.2.1, macOS 26.6, arm64.
+
+Alternatives we rejected:
+- **Rust + Metal (wgpu/metal-rs):** good renderer, but every macOS API needs Objective-C bridging, and it's slower to build UI with. Rust-based Keksuccino proves it can work, but Swift is less friction for a Mac-only app.
+- **Electron/Tauri + WebGL:** a browser engine running all the time means worse battery use. We still support **web wallpapers** as one plugin type, through a single shared `WKWebView`.
+- **Unity/Godot:** heavy runtimes, poor power control, and awkward to put behind desktop icons.
+
+---
+
+## 4. Architecture
+
+```
+Tidepool.app (menu bar, LSUIElement)
+├── Core
+│   ├── DisplayManager       one wallpaper window per NSScreen (desktop level, ignores mouse, all Spaces)
+│   ├── PowerGovernor        battery/LPM/thermal/occlusion/fullscreen/lock/sleep → target fps (0…60)
+│   ├── InputBridge          global mouse monitor → desktop-local events (click, move, scroll), only on empty desktop
+│   ├── EnvironmentFeed      time of day, sun position, battery %, optional weather/audio level
+│   └── WallpaperRegistry    discovers wallpaper packs, validates manifests, hot-reloads in dev
+├── Runtimes (one per wallpaper type, all implement WallpaperRuntime protocol)
+│   ├── ShaderRuntime        single/multipass .metal fragment shaders + uniforms (time, mouse, clicks[], resolution)
+│   ├── SceneRuntime         native Swift scenes (SpriteKit / Metal / RealityKit) shipped as code: koi pond lives here
+│   ├── VideoRuntime         AVPlayerLayer, HEVC hardware decode, seamless loop
+│   └── WebRuntime           single WKWebView, injected `tidepool` JS bridge for input + fps cap
+├── LockScreen
+│   ├── Snapshotter          renders the current wallpaper to a still image / looping HEVC
+│   └── Installer            pushes it to the lock screen (see §6)
+├── ScreenSaver target       .saver bundle reusing the same runtimes
+└── UI (SwiftUI)             gallery, per-display picker, per-wallpaper settings, power rules
+```
+
+### Plugin / wallpaper pack format (`*.tidepool` folder)
+
+```
+koi-pond.tidepool/
+├── manifest.json     id, name, version, author, type (shader|scene|video|web), entry,
+│                     interactive: [click, hover], supports3D, defaultFps, settings schema, lockScreen: {mode}
+├── preview.heic      gallery thumbnail
+├── entry             main.metal | scene bundle id | loop.mov | index.html
+└── assets/           sprites, textures, sounds
+```
+
+- Shader, video and web packs are **data only**. Users can drop them into `~/Library/Application Support/Tidepool/Wallpapers/`.
+- Scene packs are native code built into the app (or loadable bundles later). Built-in wallpapers like the koi pond go here.
+- Each pack declares a **settings schema** (sliders, colors, toggles), and the UI generates the settings screen from it automatically. Example: koi count, water color, ripple strength.
+
+### WallpaperRuntime protocol (draft)
+
+```swift
+protocol WallpaperRuntime: AnyObject {
+    init(pack: WallpaperPack, layer: CAMetalLayer, settings: Settings) throws
+    func handle(_ event: DesktopInputEvent)       // click / move / scroll in wallpaper coords
+    func update(environment: EnvironmentSnapshot)
+    func setFrameBudget(_ fps: Int)               // 0 = paused, PowerGovernor decides
+    func renderStill(size: CGSize) -> CGImage      // for lock screen + previews
+    func renderLoop(seconds: Double, to url: URL) async throws  // HEVC for lock screen aerial
+}
+```
+
+---
+
+## 5. Battery strategy (PowerGovernor rules)
+
+| State | fps |
+|---|---|
+| Desktop fully covered (`occlusionState` ≠ visible) / fullscreen app / screen locked / display asleep | **0, and the GPU stops working** |
+| On battery or Low Power Mode | user choice: pause / freeze on the last frame / 15 fps |
+| Thermal state `.serious`+ | 15 → 0 |
+| Idle desktop, plugged in | 30 (manifest default) |
+| Recent interaction (≤ 2 s) | up to 60 (ProMotion-aware) |
+
+Plus: skip frames when nothing on screen changes, render at reduced resolution and let the GPU upscale it, never run a CPU-heavy simulation every frame (koi steering runs at 15 Hz with interpolation in between), and use one shared Metal device/queue for all displays.
+
+Measure with: `sudo powermetrics --samplers gpu_power,cpu_power`, the Energy Impact column in Activity Monitor, and the Instruments Energy template. **Target: Energy Impact < 1 when the wallpaper is visible and idle at 30 fps; 0 when it's covered.**
+
+---
+
+## 6. Lock screen (research + reverse engineering)
+
+macOS has **no public API** for showing a live wallpaper on the lock screen. Known routes, to verify:
+
+1. **Static:** setting the desktop picture with `NSWorkspace.setDesktopImageURL` also changes the lock screen on macOS 14+. We'd use the `renderStill()` snapshot. Easy and reliable; this is our MVP.
+2. **Custom aerial (animated):** since Sonoma, the moving lock-screen wallpaper comes from Apple's Aerial system (`idleassetsd`, assets in `/Library/Application Support/com.apple.idleassetsd/Customer/`, catalogue `entries.json`). Third-party apps reportedly add or replace an aerial with their own HEVC loop. We'd `renderLoop()` → HEVC → register it as an aerial. It **can't be interactive**, but it can move.
+3. **Screensaver:** a `.saver` bundle so the same wallpaper runs as the screen saver before locking.
+
+**Reverse-engineering targets (RE MCP):**
+- `idleassetsd`, `WallpaperAgent`, and the private `WallpaperKit`/`Wallpaper*.framework`: find how aerial assets are registered and refreshed, what the `entries.json` schema is, whether a code signature or SIP blocks changes, and how to force a refresh without logging out.
+- Keksuccino LiveWallpaper's lock-screen code: it's open source, so read the code first, and analyze the binary only if the source is incomplete.
+- How commercial apps (Wallper, Backdrop) do lock-screen video: **observe behavior only, for interoperability.** We don't copy their code or assets.
+
+Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM; findings are written down in `docs/re-notes/` and we implement clean-room from those notes.
+
+**First RE pass done (2026-11-27). See [docs/re-notes/01-lock-screen-aerials.md](docs/re-notes/01-lock-screen-aerials.md).** Key results:
+- A third-party `com.apple.wallpaper` extension is **impossible** (it needs the private entitlement `com.apple.private.wallpaper.extension`).
+- The Aerial catalog and videos live in the **user-writable** `~/Library/Application Support/com.apple.wallpaper/aerials/{manifest/entries.json, videos/<UUID>.mov}`, so no admin rights are needed.
+- Apple's format is HEVC `hvc1`, 4K, 10-bit Rec.709, 240 fps nominal, no audio.
+- Candidate routes: swap the video of a selected Aerial / add our own entry to `entries.json` (re-applied after each manifest refresh) / the `AerialManifestURLOverride` pref (to be decompiled).
+
+---
+
+## 7. Roadmap
+
+- **Phase 0: Plan** ✅ this file, example.md, git repo.
+- **Phase 1: Engine skeleton.** Xcode project (SwiftPM modules), menu-bar app, a desktop-level window per display, PowerGovernor, InputBridge, ShaderRuntime with one demo shader. Measure energy use.
+- **Phase 2: Koi Pond (SceneRuntime).** Caustic water shader, original pixel-art koi, steering, click ripples, lily pads. Settings schema → auto UI.
+- **Phase 3: Lock screen.** Static snapshot (route 1) → RE findings → animated aerial (route 2) → `.saver` (route 3).
+- **Phase 4: More runtimes and wallpapers.** Video, Web (JS bridge), a 3D scene (RealityKit or raw Metal), gallery UI, pack import (drag a `.tidepool` folder in).
+- **Phase 5: Polish.** Per-Space wallpapers, launch at login, signed and notarized DMG, Sparkle updates, docs for pack authors.
+
+Wallpaper ideas backlog: koi pond 🐟, rain on glass, aquarium (3D), starfield/galaxy, lava lamp metaballs, pixel city day and night, terminal/ASCII rain, particle field that follows the cursor, real-time weather sky.
+
+---
+
+## 8. Open questions
+
+- Minimum macOS: 14 (Sonoma) or 15? We're on 26; Liquid Glass UI needs 26. → Lean toward **macOS 14+** for the engine, with Liquid Glass used only where it's available.
+- Do we ever support loading native scene packs as plugins (code signing, sandboxing), or do native scenes stay built-in only?
+- Mac App Store (sandboxed: limits the lock-screen route 2) or direct download only? → Probably **direct download (DMG)**.

@@ -1,0 +1,32 @@
+# macOS / Xcode
+.DS_Store
+build/
+DerivedData/
+.build/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+
+# Secrets & signing (never commit)
+.env
+.env.*
+*.pem
+*.key
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.keychain*
+ExportOptions.plist
+notary*.json
+Secrets.xcconfig
+*.secret*
+
+# Local-only research material
+# frames from a third-party Instagram reel (not ours to redistribute)
+docs/example-frames/
+# raw REA evidence dumps / decompiled Apple code
+docs/re-notes/raw/
+*.rea-snapshot
+local/
