@@ -14,7 +14,7 @@ Frames: `docs/example-frames/` (kept local only, gitignored: third-party content
 | Scene | Top-down view of a pond: turquoise water with animated caustic light (the shimmering network of light lines) |
 | Fish | About 10 pixel-art koi in various colors (kohaku, showa, ogon gold, chagoi brown, black/yellow); they swim in smooth curves, and their bodies bend as they swim |
 | Props | Floating lily pads with pink flowers, a small pufferfish-like critter, small pebbles or bubbles |
-| Interaction | **Clicking the desktop** sends out an expanding ripple ring at the cursor. Nearby koi turn and swim to it, circle it for a few seconds, then scatter back to wandering |
+| Interaction | A thin white **ring** appears; **every** koi joins an evenly spaced circle and keeps **swimming around it**, then they drift apart. It reacts to **music playing on the Mac** (user confirmed) |
 | Depth | Soft shadows under the fish make the pond look 3D, but the scene is 2D |
 | Desktop integration | Sits under the menu bar and Dock, like a normal wallpaper; every app keeps working on top of it |
 | Display | MacBook Air built-in display, full screen |

@@ -21,7 +21,7 @@ pause or slow down on battery.
 | **Pixel City** (follows your time of day) | |
 | ![Pixel City](docs/images/pixel-city.jpg) | |
 
-Click empty desktop and the koi swim over and circle the ripple, then scatter.
+Play music and the koi gather into a circle around a glowing ring and swim around it, faster when the music is louder, flicking on every beat. Clicking the desktop moves the ring (or starts a short circle without music).
 
 ## Install
 
@@ -115,6 +115,13 @@ so also draw on `resize`. Network access is blocked, storage isn't persisted, an
 scripts/make-saver.sh            # builds build/Halcyon.saver
 open build/Halcyon.saver         # macOS offers to install it; pick the wallpaper under Options…
 ```
+
+## Music reaction
+
+Wallpapers that list `"audio"` (Koi Pond does) react to whatever your Mac is playing. Halcyon reads
+only the **loudness and beat** of the system output through a Core Audio tap (macOS 14.2+); nothing
+is recorded or saved, and the tap runs only while such a wallpaper is visible. macOS asks once for
+**System Audio Recording** permission. Toggle it in the menu (**React to Music**).
 
 ## Lock screen (works, experimental)
 

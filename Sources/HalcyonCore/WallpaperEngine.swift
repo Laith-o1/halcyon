@@ -8,6 +8,11 @@ public final class WallpaperEngine {
     public let registry: WallpaperRegistry
     public var policy = PowerPolicy() { didSet { updateFps() } }
     public var userPaused = false { didSet { updateFps() } }
+    /// React to system audio (wallpapers that list "audio" in `interactive`). User preference.
+    public var musicReactive = true { didSet { updateAudio() } }
+    public var audioStatus: String? { audio.isRunning ? nil : audio.lastError }
+    private let audio = AudioMonitor()
+
     /// Benchmarks only: render as if the desktop were visible and the Mac plugged in.
     public var forceVisible = false { didSet { updateFps() } }
     public private(set) var currentPack: WallpaperPack?
@@ -36,6 +41,12 @@ public final class WallpaperEngine {
     }
 
     public func start() {
+        audio.onUpdate = { [weak self] level, beat in
+            guard let self else { return }
+            for (id, rt) in self.runtimes where self.windowPacks[id]?.manifest.interactive.contains("audio") == true {
+                rt.setAudio(level: level, beat: beat)
+            }
+        }
         power.onChange = { [weak self] _ in self?.updateFps() }
         power.start()
         input.start()
@@ -68,6 +79,7 @@ public final class WallpaperEngine {
     public var allSettings: [String: [String: Double]] { settings }
 
     public func stop() {
+        audio.stop()
         tearDown()
         input.stop()
         power.stop()
@@ -150,7 +162,20 @@ public final class WallpaperEngine {
                 appliedFps[id] = fps
             }
         }
+        updateAudio()
         onStatusChange?()
+    }
+
+    /// Run the system-audio tap only while a music-reactive wallpaper is actually drawing.
+    private func updateAudio() {
+        let wanted = musicReactive && AudioMonitor.isSupported && windowPacks.contains { id, pack in
+            pack.manifest.interactive.contains("audio") && (appliedFps[id] ?? 0) > 0
+        }
+        if wanted, !audio.isRunning { audio.start() }
+        if !wanted, audio.isRunning {
+            audio.stop()
+            for rt in runtimes.values { rt.setAudio(level: 0, beat: false) }
+        }
     }
 
     public var powerState: PowerState { power.state }

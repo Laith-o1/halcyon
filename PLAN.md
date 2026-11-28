@@ -242,6 +242,16 @@ Rules for RE work: only for interoperability with macOS; no bypassing SIP or DRM
   - [x] **Aquarium (3D)** built-in scene: generated low-poly fish mesh (loft + fins), instanced with per-species colour/pattern, swim wave in the vertex shader, depth buffer, lighting + distance fog; sand floor with caustics and round pebbles, light shafts, rooted swaying kelp, bubble streams; click drops food (ray → plane), fish chase and eat it; cursor parallax. 0.91 ms/frame (2.7% GPU busy). Also in the screen saver
   - [x] Offscreen renderer supports a depth buffer; AVFoundation calls moved to async `load` (release build has 0 warnings)
 
+- **Phase 7: Koi Pond matches the reference reel** ✅ (2026-11-28, after user feedback)
+  - [x] Re-studied the reel frame by frame (6–34 s): a thin white ring appears, **every** fish joins an evenly spaced circle and **keeps swimming around it** (they never stop), then drifts away; water has snaking dark bands; a pufferfish wanders. The user confirmed the fish react to **music playing on the Mac**
+  - [x] Gather rewritten: slots assigned in angular order (no crossing), the whole circle rotates continuously; fish chase a point just ahead of their slot; dispersal afterwards (tested: on-ring, even spacing, still moving)
+  - [x] Ring is a sprite (thin soft white line + glow, fades in/out, pulses on beats), drawn every frame over the 15 Hz water cache
+  - [x] Bigger koi (as in the reel), larger circle, thin wavy shadow bands, pufferfish (joins the circle), turtle now optional
+  - [x] **Music reaction**: `AudioMonitor` taps system output via Core Audio process taps (macOS 14.2+, "System Audio Recording" permission, `NSAudioCaptureUsageDescription`), RMS → adaptive loudness + beat detection (`BeatDetector`, tested). Only loudness/beats leave the tap; nothing recorded. Runs **only while an "audio" wallpaper is drawing** (stops at 0 fps)
+  - [x] ~1 s of music → sustained circle (centre, or last click); louder = faster orbit; beats = ring pulse + tail flick + speed burst; 3 s of silence → dissolve. Settings: Dance to music, Circle size, Pufferfish. Menu: React to Music
+  - [x] Shader packs get `u.env.z` (music level) / `u.env.w` (beat pulse); web packs get `halcyon:audio` events
+  - [ ] User check: live with real music (`Halcyon --audio-probe 8` prints what the tap hears)
+
 Wallpaper ideas backlog: koi pond 🐟, rain on glass, aquarium (3D), starfield/galaxy, lava lamp metaballs, pixel city day and night, terminal/ASCII rain, particle field that follows the cursor, real-time weather sky.
 
 ---

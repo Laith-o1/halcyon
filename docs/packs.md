@@ -13,7 +13,7 @@ and choose **Reload Wallpapers**).
 | `type` | yes | `shader`, `video` or `web` (`scene` = compiled into the app, not importable) |
 | `entry` | yes | relative path inside the pack (`water.metal`, `loop.mov`, `index.html`) |
 | `version`, `author` | no | bump `version` to refresh the cached gallery preview |
-| `interactive` | no | `["click"]`, `["click", "hover"]`: which desktop input you want |
+| `interactive` | no | any of `"click"`, `"hover"`, `"audio"` (music level + beats; the system-audio tap runs only while such a wallpaper is visible) |
 | `defaultFps` | no | frame rate on an idle, plugged-in desktop (1–120, default 30) |
 | `renderScale` | no | drawable pixels per point, 0.5–2 (default 1). Soft content looks the same at 0.75–1 and costs far less GPU than 2 |
 | `settings` | no | sliders/toggles shown in the menu: `{ "key", "label", "kind": "slider"|"toggle", "default", "min", "max" }` |
@@ -32,6 +32,7 @@ float4 wallpaper(float2 uv, constant HalcyonUniforms& u) {
     // u.time, u.resolution (pixels), u.mouse (0…1), u.clicks[i] = (x, y, clickTime, 0), u.clickCount
     // param(u, i): settings values in manifest order (up to 16)
     // u.env.x: local time of day 0…1 (0.5 = noon), u.env.y: day of year 0…1
+    // u.env.z: music loudness 0…1, u.env.w: beat pulse (1 on a beat, fades). Add "audio" to interactive.
     return float4(uv, 0.5 + 0.5 * sin(u.time), 1);
 }
 ```
@@ -53,6 +54,7 @@ halcyon.fps; halcyon.paused; halcyon.settings          // read-only state
 addEventListener('halcyon:click',    e => e.detail.x /* 0…1 */);
 addEventListener('halcyon:move',     e => e.detail.y);   // only with "hover"
 addEventListener('halcyon:settings', e => apply(e.detail));
+addEventListener('halcyon:audio',    e => e.detail.level /* 0…1 */ && e.detail.beat);  // with "audio"
 ```
 
 `requestAnimationFrame` is throttled to `halcyon.fps` and parked at 0, so also draw once on

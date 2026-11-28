@@ -29,23 +29,26 @@ struct Sprite {
     var pad: SIMD2<Float> = .zero
 }
 
-/// The koi pond: caustic water, pixel-art koi that wander, gather around clicks, then scatter.
+/// The koi pond: caustic water and pixel-art koi that always swim. When music plays (or you click)
+/// a ring appears and every fish circles it, evenly spaced, faster with louder music, flicking on beats.
 @MainActor
 public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
     public static let sceneID = "koi-pond"
 
     public static let manifest = WallpaperManifest(
         id: "koi-pond", name: "Koi Pond", version: "1.0.0", author: "Halcyon",
-        type: .scene, entry: sceneID, interactive: ["click"], defaultFps: 30,
+        type: .scene, entry: sceneID, interactive: ["click", "audio"], defaultFps: 30,
         settings: [
-            SettingSpec(key: "koi", label: "Koi", kind: .slider, defaultValue: 10, min: 3, max: 20),
+            SettingSpec(key: "koi", label: "Koi", kind: .slider, defaultValue: 12, min: 3, max: 20),
             SettingSpec(key: "swim", label: "Swim speed", kind: .slider, defaultValue: 1, min: 0.3, max: 2),
             SettingSpec(key: "water", label: "Water speed", kind: .slider, defaultValue: 0.6, min: 0.1, max: 1.5),
-            SettingSpec(key: "ripple", label: "Ripple strength", kind: .slider, defaultValue: 1, min: 0, max: 2),
+            SettingSpec(key: "music", label: "Dance to music", kind: .toggle, defaultValue: 1),
+            SettingSpec(key: "circle", label: "Circle size", kind: .slider, defaultValue: 0.34, min: 0.2, max: 0.45),
             SettingSpec(key: "pads", label: "Lily pads", kind: .slider, defaultValue: 4, min: 0, max: 8),
             SettingSpec(key: "pixel", label: "Pixel size", kind: .slider, defaultValue: 3, min: 1.5, max: 6),
             SettingSpec(key: "petals", label: "Petals", kind: .slider, defaultValue: 8, min: 0, max: 24),
-            SettingSpec(key: "turtle", label: "Turtle", kind: .toggle, defaultValue: 1),
+            SettingSpec(key: "puffer", label: "Pufferfish", kind: .toggle, defaultValue: 1),
+            SettingSpec(key: "turtle", label: "Turtle", kind: .toggle, defaultValue: 0),
         ])
 
     /// Register with the engine. Call once at app launch.
@@ -132,10 +135,40 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
     public func handle(_ event: DesktopInputEvent) {
         guard case .click(let uv) = event else { return }
         let p = SIMD2<Float>(uv.x * sim.aspect, uv.y)
+        ringCenter = p
+        sim.ripple(at: p, time: now(), radius: circleRadius)
+    }
+
+    // MARK: Music
+
+    /// Current circle (tests/diagnostics).
+    var debugCircle: KoiSimulation.Ripple? { sim.ripple }
+
+    private var musicEnabled = true
+    private var circleRadius: Float = 0.34
+    private var ringCenter: SIMD2<Float>?
+    private var loudSince: Float?
+    private var quietSince: Float?
+
+    /// Loudness 0…1 and whether a beat just happened, from the engine's audio monitor.
+    public func setAudio(level: Float, beat: Bool) {
+        guard musicEnabled else { sim.audioLevel = 0; return }
+        sim.audioLevel += (level - sim.audioLevel) * 0.3
+        if beat { sim.beat = 1 }
         let t = now()
-        clicks.append(SIMD4(p.x, p.y, t, 0))
-        if clicks.count > 8 { clicks.removeFirst(clicks.count - 8) }
-        sim.ripple(at: p, time: t)
+        if level > 0.04 {
+            quietSince = nil
+            if loudSince == nil { loudSince = t }
+            // ~1 s of music starts (or revives) the circle in the middle of the pond.
+            let idle = sim.ripple == nil || sim.ripple.map { sim.dispersing($0, at: t) != nil } == true
+            if let since = loudSince, t - since > 0.8, idle {
+                sim.ripple(at: ringCenter ?? SIMD2(sim.aspect / 2, 0.5), time: t, radius: circleRadius, sustained: true)
+            }
+        } else if level < 0.02 {
+            loudSince = nil
+            if quietSince == nil { quietSince = t }
+            if let since = quietSince, t - since > 3 { sim.endSustained(at: t) }   // music stopped
+        }
     }
 
     public func apply(settings: [String: Double]) {
@@ -146,7 +179,10 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         sim.setPadCount(Int(v("pads").rounded()))
         sim.swimSpeed = v("swim")
         uniforms.waterSpeed = v("water")
-        uniforms.rippleK = v("ripple")
+        uniforms.rippleK = 0
+        musicEnabled = v("music") >= 0.5
+        circleRadius = v("circle")
+        sim.setPuffer(v("puffer") >= 0.5)
         pixelPoints = v("pixel")
         sim.setPetalCount(Int(v("petals").rounded()))
         sim.setTurtle(v("turtle") >= 0.5)
@@ -159,14 +195,14 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         u.resolution = SIMD2(Float(size.width), Float(size.height))
         u.aspect = sim.aspect
         u.pixel = pixelPoints * 2 * Float(size.height) / 2234   // same look as on a 2x display at any still size
-        let ring = extra.suffix(8).map { SIMD4<Float>($0.0.x * sim.aspect, $0.0.y, Float(time - $0.1), 0) }
-        setClicks(&u, ring)
+        setClicks(&u, [])
         // Simulate up to `time` so the still shows fish reacting to the clicks.
+        let ring = extra.suffix(8).map { SIMD4<Float>($0.0.x * sim.aspect, $0.0.y, Float(time - $0.1), 0) }
         let lead = Float(extra.map(\.1).max() ?? 0)
         let dt: Float = 1.0 / 30.0
         var t = Float(time) - lead - 4
         while t < Float(time) {
-            for c in ring where abs(c.z - t) < dt / 2 { sim.ripple(at: SIMD2(c.x, c.y), time: c.z) }
+            for c in ring where abs(c.z - t) < dt / 2 { sim.ripple(at: SIMD2(c.x, c.y), time: c.z, radius: circleRadius) }
             sim.step(dt: dt, time: t)
             t += dt
         }
@@ -211,13 +247,11 @@ public final class KoiPondRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         uniforms.resolution = SIMD2(Float(view.drawableSize.width), Float(view.drawableSize.height))
         uniforms.aspect = sim.aspect
         uniforms.pixel = pixelPoints * backingScale
-        clicks.removeAll { time - $0.z > 4.5 }
-        setClicks(&uniforms, clicks)
+        setClicks(&uniforms, [])
 
-        // 1. Refresh the cached water when due (always while a ripple is animating).
+        // 1. Refresh the cached water at 15 Hz (the ring is a sprite, drawn every frame below).
         let tex = waterTarget(for: view.drawableSize)
-        let rippling = !clicks.isEmpty
-        if let tex, rippling || time - lastWaterTime >= Self.waterInterval || lastWaterTime < 0 {
+        if let tex, time - lastWaterTime >= Self.waterInterval || lastWaterTime < 0 {
             let wp = MTLRenderPassDescriptor()
             wp.colorAttachments[0].texture = tex
             wp.colorAttachments[0].loadAction = .dontCare

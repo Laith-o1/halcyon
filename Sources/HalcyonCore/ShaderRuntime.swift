@@ -49,7 +49,7 @@ public final class ShaderRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         float2 _pad;
         float4 clicks[8];
         float4 params[4];
-        float4 env;          // x: local time of day 0…1 (0.5 = noon), y: day of year 0…1
+        float4 env;          // x: time of day 0…1 (0.5 = noon), y: day of year 0…1, z: music level 0…1, w: beat pulse 0…1
     };
     inline float param(constant HalcyonUniforms& u, int i) { return u.params[i / 4][i % 4]; }
     struct HalcyonVOut { float4 position [[position]]; float2 uv; };
@@ -96,6 +96,11 @@ public final class ShaderRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
     }
 
     public func detach() {}
+
+    public func setAudio(level: Float, beat: Bool) {
+        uniforms.env.z = level
+        if beat { uniforms.env.w = 1 }
+    }
 
     public func handle(_ event: DesktopInputEvent) {
         switch event {
@@ -148,7 +153,9 @@ public final class ShaderRuntime: NSObject, WallpaperRuntime, MTKViewDelegate {
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
               let cmd = queue.makeCommandBuffer(), let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else { return }
         uniforms.time = now()
+        let audioEnv = SIMD2(uniforms.env.z, max(0, uniforms.env.w - 1.0 / 30.0 * 3))
         uniforms.env = environmentNow()
+        uniforms.env.z = audioEnv.x; uniforms.env.w = audioEnv.y
         uniforms.resolution = SIMD2(Float(view.drawableSize.width), Float(view.drawableSize.height))
         enc.setRenderPipelineState(pipeline)
         enc.setFragmentBytes(&uniforms, length: MemoryLayout<ShaderUniforms>.stride, index: 0)

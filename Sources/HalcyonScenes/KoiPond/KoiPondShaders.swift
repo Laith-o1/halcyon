@@ -85,15 +85,19 @@ enum KoiPondShaders {
         float2 q = p * 3.0;
         q += 0.22 * float2(sin(q.y * 1.3 + t * 0.7), sin(q.x * 1.1 - t * 0.6));
         q += 0.10 * float2(sin(q.y * 3.1 - t), cos(q.x * 2.7 + t * 0.8));
-        float c1 = 1.0 - smoothstep(0.0, 0.06, cellEdge(q, t * 0.8));
+        float c1 = 1.0 - smoothstep(0.0, 0.045, cellEdge(q, t * 0.8));
         float c2 = 1.0 - smoothstep(0.0, 0.05, cellEdge(q * 1.9 + 5.3, t * 1.1));
-        float caustic = c1 * c1 * 0.34 + c2 * 0.14;
+        float caustic = c1 * c1 * 0.30 + c2 * 0.12;
 
-        // Broad, slow wave shadows (the darker diagonal bands in a real pool).
-        float band = 0.5 + 0.5 * sin(dot(p, float2(2.3, 1.4)) * 3.2 + t * 0.35 + 1.5 * vnoise(p * 2.0 + t * 0.1));
+        // Broad wavy shadow bands (like light through a rippled surface): diagonal stripes that
+        // snake in an S-shape and drift slowly.
+        float2 dirA = normalize(float2(0.75, 0.66)), dirB = float2(-dirA.y, dirA.x);
+        float along = dot(p, dirB), across = dot(p, dirA);
+        float wavy = across * 22.0 + sin(along * 9.0 + t * 0.35) * 2.2 + sin(along * 3.1 - t * 0.2) * 1.2;
+        float band = smoothstep(0.35, 0.95, sin(wavy)) ;      // thin snaking dark stripes
         float3 deep    = float3(0.10, 0.60, 0.74);
         float3 shallow = float3(0.30, 0.80, 0.86);
-        float3 col = mix(shallow, deep, band * 0.55);
+        float3 col = mix(shallow, deep, band * 0.6);
         col += float3(0.85, 0.98, 1.0) * caustic;
         col += float3(1.0) * saturate(ring) * 0.45;
         return float4(saturate(col), 1.0);
@@ -248,6 +252,45 @@ enum KoiPondShaders {
                 if (length(L / shellR) > 1.0 - cell * 5.0) c = float3(0.26, 0.33, 0.16);
             }
             if (head && abs(L.y) > 0.025 && abs(L.y) < 0.045 && L.x > 0.43) c = float3(0.05);
+            return float4(c * in.alpha, in.alpha);
+        }
+
+        // Music / click ring: a thin soft white circle (not pixelated).
+        if (kind == 17) {
+            float rr = length(in.local);
+            float w = in.cell * 0.55;                     // about two screen pixels
+            float line = exp(-pow((rr - 0.5) / w, 2.0));
+            float glow = exp(-pow((rr - 0.5) / (w * 6.0), 2.0)) * 0.25;
+            float a = saturate(line * 0.85 + glow) * in.alpha;
+            if (a < 0.003) discard_fragment();
+            return float4(float3(1.0) * a, a);
+        }
+
+        // Pufferfish (15) and its shadow (16): round spiky body, little fins, big eyes.
+        if (kind == 15 || kind == 16) {
+            float flap = sin(in.phase * 1.6) * 0.06;
+            float rr = length(L);
+            float ang = atan2(L.y, L.x);
+            float spikes = 0.31 + 0.035 * step(0.5, fract(ang * 14.0 / 6.2831));
+            bool body = rr < spikes;
+            bool tail = L.x < -0.26 && L.x > -0.46 && abs(L.y) < (-0.26 - L.x) * 0.9 + 0.02;
+            bool fins = length((float2(L.x - 0.05, abs(L.y) - 0.30 - flap)) / float2(0.08, 0.05)) < 1.0;
+            if (!(body || tail || fins)) discard_fragment();
+            if (kind == 16) { float sa = 0.22 * in.alpha; return float4(float3(0.02, 0.18, 0.24) * sa, sa); }
+            float3 c = float3(0.93, 0.80, 0.55);
+            if (body) {
+                if (rr > 0.31) c = float3(0.55, 0.42, 0.28);                       // spike tips
+                else {
+                    c = mix(c, float3(1.0, 0.95, 0.85), saturate(-L.x * 1.5 + 0.2) * 0.4);
+                    if (hash1(floor(L * 12.0) + in.seed * 5.0) > 0.78) c = float3(0.50, 0.36, 0.22);   // spots
+                    if (rr > 0.31 - cell * 1.2) c *= 0.75;                         // outline
+                }
+                float2 e = float2(L.x - 0.16, abs(L.y) - 0.13);
+                if (length(e) < 0.065) c = float3(1.0);
+                if (length(e - float2(0.015, 0.0)) < 0.035) c = float3(0.05);
+            } else {
+                c = float3(0.95, 0.85, 0.62) * 0.9;
+            }
             return float4(c * in.alpha, in.alpha);
         }
 

@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         static let launchedBefore = "launchedBefore"
         static let lastUpdateCheck = "lastUpdateCheck"
         static let autoUpdateCheck = "autoUpdateCheck"
+        static let musicReactive = "musicReactive"
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -34,6 +35,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         registry.reload()
 
         // Dev: --snapshot out.png [--wallpaper id] [--size 1728x1117] [--click 0.5,0.5,1.5]
+        // Dev: --audio-probe [seconds] prints what the music tap hears (play some music first).
+        if let i = args.firstIndex(of: "--audio-probe") {
+            let secs = (i + 1 < args.count ? Double(args[i + 1]) : nil) ?? 8
+            let mon = AudioMonitor()
+            var beats = 0, peak: Float = 0
+            mon.onUpdate = { level, beat in
+                peak = max(peak, level); if beat { beats += 1 }
+                print(String(format: "level %.2f %@", level, beat ? "● beat" : ""))
+            }
+            setvbuf(stdout, nil, _IOLBF, 0)
+            mon.start()
+            if let e = mon.lastError { print("audio tap failed: \(e)"); exit(1) }
+            print("listening for \(Int(secs)) s…")
+            Timer.scheduledTimer(withTimeInterval: secs, repeats: false) { _ in
+                print(String(format: "done: peak level %.2f, %d beats", peak, beats)); mon.stop(); exit(0)
+            }
+            return
+        }
         if let i = args.firstIndex(of: "--gpu-bench") {
             let n = (i + 1 < args.count ? Int(args[i + 1]) : nil) ?? 40
             GPUBench.run(registry: registry, frames: n); exit(0)
@@ -67,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             saved.prune(validIDs: Set(registry.packs.map(\.id)))
             engine.assignments = saved
         }
+        engine.musicReactive = defaults.object(forKey: Key.musicReactive) as? Bool ?? true
         engine.onStatusChange = { [weak self] in self?.refreshIcon() }
         lockScreen.onChange = { [weak self] in self?.statusItem?.menu?.update() }
         lockScreen.startGuard()
@@ -176,6 +196,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pause.target = self
         menu.addItem(pause)
 
+        let music = NSMenuItem(title: "React to Music", action: #selector(toggleMusic), keyEquivalent: "")
+        music.target = self
+        music.state = engine.musicReactive ? .on : .off
+        if !AudioMonitor.isSupported { music.isEnabled = false; music.toolTip = "Needs macOS 14.2 or newer" }
+        else if let err = engine.audioStatus, engine.musicReactive {
+            music.toolTip = "Couldn't listen to system audio: \(err). Allow Halcyon under System Settings › Privacy & Security › Screen & System Audio Recording."
+        }
+        menu.addItem(music)
+
         let battery = NSMenuItem(title: "On Battery", action: nil, keyEquivalent: "")
         let sub = NSMenu()
         for (mode, title) in [(BatteryMode.pause, "Pause (best battery)"), (.reduced, "Slow down (15 fps)"), (.full, "Keep full speed")] {
@@ -264,6 +293,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func togglePause() { engine.userPaused.toggle() }
+
+    @objc private func toggleMusic() {
+        engine.musicReactive.toggle()
+        defaults.set(engine.musicReactive, forKey: Key.musicReactive)
+    }
 
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
 

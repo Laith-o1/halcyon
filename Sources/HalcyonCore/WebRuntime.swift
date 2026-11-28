@@ -101,6 +101,11 @@ public final class WebRuntime: NSObject, WallpaperRuntime, WKNavigationDelegate 
         run("halcyon.settings=\(s);halcyon._emit('halcyon:settings',halcyon.settings)")
     }
 
+    public func setAudio(level: Float, beat: Bool) {
+        guard loaded else { return }
+        webView.evaluateJavaScript("halcyon._emit('halcyon:audio',{level:\(level),beat:\(beat)})")
+    }
+
     public func setFrameBudget(_ fps: Int) {
         run("halcyon._set(\(fps))")
         webView.setAllMediaPlaybackSuspended(fps == 0)

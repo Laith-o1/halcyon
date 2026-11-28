@@ -26,10 +26,13 @@ public protocol WallpaperRuntime: AnyObject {
     /// the engine pauses their view; video/web runtimes must stop their own playback.
     func setFrameBudget(_ fps: Int)
     func renderFrame(size: CGSize, time: Double, dt: Double) throws -> CGImage
+    /// System audio: loudness 0…1 and whether a beat was just detected (packs with "audio" only).
+    func setAudio(level: Float, beat: Bool)
 }
 
 public extension WallpaperRuntime {
     func setFrameBudget(_ fps: Int) {}
+    func setAudio(level: Float, beat: Bool) {}
     /// Advance by `dt` and render the frame at `time` (video export). Stateless runtimes just render a still.
     func renderFrame(size: CGSize, time: Double, dt: Double) throws -> CGImage {
         try renderStill(size: size, time: time, clicks: [])
